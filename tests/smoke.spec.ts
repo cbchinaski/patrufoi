@@ -7341,7 +7341,7 @@ test('100. Tabel: încadrare text, înălțimea rândului, revărsare peste veci
     expect(rowTag(7)).not.toContain('ht=');
     expect(await zip.file('xl/styles.xml')!.async('string')).toContain('wrapText="1"');
 
-    await page.keyboard.press('Control+o');
+    await reopenSheet(page);
     await cell(0, 0).click();
     await expect(page.getByTestId('pf-sheet-wrap-btn')).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => height(0)).toBe(autoHeight);
@@ -8693,6 +8693,15 @@ const answerDialogs = (app: ElectronApplication, answers: number[]) =>
   app.evaluate((_electron, list) => {
     (globalThis as unknown as { pfAnswers: number[] }).pfAnswers = list;
   }, answers);
+
+/** Redeschide registrul cu Ctrl+O și așteaptă încărcarea: selecția pleacă de pe F6 și revine la A1. */
+async function reopenSheet(page: Page) {
+  const address = page.getByTestId('pf-cell-address');
+  await page.getByTestId('pf-sheet-cell-5-5').click();
+  await expect(address).toHaveText('F6');
+  await page.keyboard.press('Control+o');
+  await expect(address).toHaveText('A1');
+}
 
 async function typeInCell(page: Page, row: number, col: number, text: string): Promise<void> {
   await page.getByTestId(`pf-sheet-cell-${row}-${col}`).click();
@@ -11089,7 +11098,7 @@ test('Tabel: alinierea sus, la mijloc și jos se vede în rândul înalt și ră
     for (const v of ['top', 'center', 'bottom']) expect(styles).toContain(`vertical="${v}"`);
 
     // Redeschis și schimbat în fișierul existent.
-    await page.keyboard.press('Control+o');
+    await reopenSheet(page);
     await cell(1, 0).click();
     await expect(button('top')).toHaveAttribute('aria-pressed', 'true');
     await checkAll();
