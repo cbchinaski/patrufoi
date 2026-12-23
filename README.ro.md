@@ -126,7 +126,7 @@ Aplicația finală nu conține AI și nu are nevoie de el.
 
 ## Instalare
 
-PatruFoi 1.0.0 e prima versiune publică, pentru Windows 10 și 11. Ia installerul sau arhiva portabilă `.zip` din [Releases](../../releases).
+PatruFoi merge pe Windows 10 și 11. Ia cel mai nou installer sau arhiva portabilă `.zip` din [Releases](../../releases).
 Nu ai nevoie de drepturi de administrator.
 
 > [!NOTE]

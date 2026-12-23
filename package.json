@@ -1,6 +1,6 @@
 {
   "name": "patrufoi",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Claudiu Banu",
   "private": true,
   "license": "MIT",
@@ -62,7 +62,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "electron": "~43.8.13",
-    "electron-builder": "^25.1.8",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "lucide-react": "^0.475.0",
     "pdfjs-dist": "^4.10.38",
@@ -73,6 +73,13 @@
     "vite": "^6.1.0",
     "vitest": "^5.1.2",
     "wait-on": "^8.0.2"
+  },
+  "overrides": {
+    "image-size": "^2.4.0",
+    "tar": "^8.2.0",
+    "minimatch@^10.2.5": "^11.0.22",
+    "minimatch@^9.0.3": "^11.0.22",
+    "semver@~7.7.3": "^7.8.6"
   },
   "build": {
     "appId": "io.github.cbchinaski.patrufoi",
@@ -85,7 +92,8 @@
       "!dist/.bundled-packages.json",
       "dist-electron/**/*",
       "!dist-electron/.bundled-packages.json",
-      "package.json"
+      "package.json",
+      "!node_modules/image-size/**/*"
     ],
     "extraResources": [
       {

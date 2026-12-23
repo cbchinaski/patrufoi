@@ -127,7 +127,7 @@ The finished app contains no AI and needs none.
 
 ## Install
 
-PatruFoi 1.0.0 is the first public version, for Windows 10 and 11. Get the installer or the portable `.zip` from [Releases](../../releases).
+PatruFoi runs on Windows 10 and 11. Get the latest installer or the portable `.zip` from [Releases](../../releases).
 No administrator rights are needed.
 
 > [!NOTE]

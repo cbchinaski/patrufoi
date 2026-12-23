@@ -21,7 +21,7 @@ it was measured on.
 
 ## 1. Automated tests
 
-| Layer | Tests | Result on 1.0.0 |
+| Layer | Tests | Result on 1.0.1 |
 |---|---:|---|
 | Unit (Vitest) | 837 | all passed |
 | Rust engine | 115 | all passed |

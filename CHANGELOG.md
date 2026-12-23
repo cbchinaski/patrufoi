@@ -1,5 +1,12 @@
 # Istoric modificări (Changelog)
 
+## [1.0.1] — 2026-12-24
+
+Aceleași funcții ca în 1.0.0, cu bibliotecile și unealta de construire actualizate.
+
+- `electron-builder` 26 și versiuni reparate pentru bibliotecile semnalate de Dependabot; `npm audit` arată 0 vulnerabilități.
+- `image-size`, adusă de biblioteca pentru PowerPoint și nefolosită de PatruFoi, nu mai intră în pachetul instalat.
+
 ## [1.0.0] — 2026-12-23
 
 Prima versiune publică. Adună tot ce s-a schimbat după 0.9.2, inclusiv versiunile interne 0.9.3–0.13.2.
