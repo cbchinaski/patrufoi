@@ -4382,6 +4382,7 @@ test('Writer Markdown: visual formatting produces correct Markdown source', asyn
     await linkInput.fill('https://exemplu.ro');
     await page.getByRole('button', { name: 'Aplică link' }).click();
     await expect(editor.locator('a[href="https://exemplu.ro"]')).toContainText('epsilon');
+    await expect(editor).toBeFocused();
 
     // Add heading line, bullet list of 2 items, and 2x2 table with | in one cell
     await page.keyboard.press('ArrowRight');
@@ -4837,7 +4838,9 @@ test('69. Prezentări PH1: textele implicite sunt indicații (nu se exportă, nu
 
     // 5b. PH1.1: typing into a list box shows listStyleType === 'disc' in editor, thumbnail, and presenter
     const bodyListBox = page.getByTestId('pf-slide-box').nth(1);
-    await bodyListBox.locator('.pf-slide-tiptap').click({ position: { x: 40, y: 260 } });
+    // Aproape de marginea de jos, sub caseta adăugată, oricât de mare e diapozitivul pe ecran.
+    const listArea = (await bodyListBox.locator('.pf-slide-tiptap').boundingBox())!;
+    await page.mouse.click(listArea.x + listArea.width * 0.1, listArea.y + listArea.height * 0.85);
     await page.keyboard.type('Punct listă');
     await expect(bodyListBox.locator('li')).toHaveCount(1);
     expect(
@@ -7316,6 +7319,8 @@ test('100. Tabel: încadrare text, înălțimea rândului, revărsare peste veci
     await chart.click();
     await page.keyboard.press('Escape');
 
+    // Pe un ecran mic primul rând a ieșit din vedere.
+    await page.keyboard.press('Control+Home');
     await cell(0, 1).click();
     for (let i = 0; i < 25; i++) await page.keyboard.press('ArrowDown');
     await expect(page.getByTestId('pf-cell-address')).toHaveText('B26');
@@ -7344,9 +7349,12 @@ test('100. Tabel: încadrare text, înălțimea rândului, revărsare peste veci
     expect(await height(3)).toBe(226);
     expect(await height(9)).toBe(40);
     expect(await cell(6, 0).textContent()).toBe('sus\njos');
+    // Pe un ecran mic graficul e sub marginea ferestrei: coboară până la el, apoi înapoi.
+    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown');
     expect(await chart.evaluate((el) => parseFloat((el as HTMLElement).style.top))).toBe(
       await rowTopOf(11),
     );
+    await page.keyboard.press('Control+Home');
 
     // Inserarea unui rând deasupra mută înălțimile fixate.
     await header(0).click({ button: 'right' });
@@ -11095,5 +11103,111 @@ test('Tabel: alinierea sus, la mijloc și jos se vede în rândul înalt și ră
     }
   } finally {
     await closeApp(app, tmpDir);
+  }
+});
+
+test('Fereastră mică: meniul de clic dreapta din Tabel rămâne întreg pe ecran', async () => {
+  const { app, page, tmpDir } = await launchApp();
+  try {
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0];
+      win.setBounds({ ...win.getBounds(), width: 1024, height: 728 });
+    });
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThanOrEqual(1024);
+    await page.getByRole('button', { name: /Tabel/ }).click();
+    const menu = page.getByTestId('pf-sheet-context-menu');
+    for (const target of ['pf-sheet-cell-12-0', 'pf-sheet-cell-12-5', 'pf-sheet-row-header-12']) {
+      await page.getByTestId(target).click({ button: 'right' });
+      await expect(menu).toBeVisible();
+      const inside = await menu.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth;
+      });
+      expect(inside, target).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+    }
+  } finally {
+    await closeApp(app, tmpDir);
+  }
+});
+
+/** Un calculator lent: cadrele și treburile amânate ale paginii vin cu `ms` mai târziu. */
+async function slowDown(page: Page, ms: number): Promise<void> {
+  await page.evaluate((delay) => {
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => raf(() => setTimeout(() => cb(performance.now()), delay));
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (this: MessagePort, ...args: unknown[]) {
+      setTimeout(() => Reflect.apply(post, this, args), delay);
+    } as typeof post;
+  }, ms);
+}
+
+test('Calculator lent: Enter în bara de formule nu golește celula abia selectată', async () => {
+  const { app, page, tmpDir } = await launchApp();
+  try {
+    await page.getByRole('button', { name: /Tabel/ }).click();
+    const formula = page.getByTestId('pf-formula-input');
+    await page.getByTestId('pf-sheet-cell-6-0').click();
+    await formula.fill('păstrat');
+    await formula.press('Enter');
+    await expect(page.getByTestId('pf-sheet-cell-6-0')).toHaveText('păstrat');
+    await slowDown(page, 150);
+    await page.getByTestId('pf-sheet-cell-6-0').click();
+    await formula.press('Enter');
+    await page.waitForTimeout(400);
+    await expect(page.getByTestId('pf-sheet-cell-6-0')).toHaveText('păstrat');
+  } finally {
+    await closeApp(app, tmpDir);
+  }
+});
+
+test('Calculator lent: literele tastate imediat după un buton din bara Scriitorului nu se pierd', async () => {
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'patrufoi-focus-'));
+  const mdPath = path.join(workDir, 'lista.md');
+  fs.writeFileSync(mdPath, 'început\n', 'utf8');
+  const { app, page, tmpDir } = await launchApp([mdPath]);
+  try {
+    const editor = page.locator('.ProseMirror');
+    await expect(editor).toContainText('început');
+    await editor.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Enter');
+    await slowDown(page, 150);
+    await page.locator('button[title="Listă cu marcatori"]').click();
+    await page.keyboard.type('Primul item');
+    await expect(editor.locator('li')).toHaveText('Primul item');
+  } finally {
+    await closeApp(app, tmpDir);
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test('Salvarea reușește și când lista de fișiere recente nu se poate scrie', async () => {
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'patrufoi-recente-'));
+  const mdPath = path.join(workDir, 'note.md');
+  fs.writeFileSync(mdPath, 'text\n', 'utf8');
+  const { app, page, tmpDir } = await launchApp([mdPath]);
+  try {
+    await app.evaluate(({ dialog }) => {
+      dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
+    });
+    const editor = page.locator('.ProseMirror');
+    await expect(editor).toContainText('text');
+    // Un folder cu numele fișierului de setări: orice scriere peste el dă greș.
+    const store = path.join(tmpDir, 'user-data', 'patrufoi-store.json');
+    await expect.poll(() => fs.existsSync(store)).toBe(true);
+    fs.rmSync(store, { force: true });
+    fs.mkdirSync(store);
+    await editor.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' salvat');
+    await page.keyboard.press('Control+s');
+    await expect(page.locator('footer')).toContainText(/Salvat la \d{2}:\d{2}/);
+    expect(fs.readFileSync(mdPath, 'utf8')).toContain('text salvat');
+  } finally {
+    await closeApp(app, tmpDir);
+    fs.rmSync(workDir, { recursive: true, force: true });
   }
 });

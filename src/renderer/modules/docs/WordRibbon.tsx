@@ -1,6 +1,7 @@
 import { firstFontName, fontCss, type DocHeadingLevel, type DocStyle } from '@shared/doc-style';
 import React, { useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
+import { keepEditorFocus } from '../../lib/keep-editor-focus';
 import {
   AArrowDown,
   AArrowUp,
@@ -428,7 +429,11 @@ export const WordRibbon: React.FC<WordRibbonProps> = ({
       </div>
 
       {/* Ribbon toolbar strip */}
-      <div ref={menuHostRef} className="flex flex-wrap items-center gap-1.5 px-3 py-2 min-h-[44px]">
+      <div
+        ref={menuHostRef}
+        onMouseDown={keepEditorFocus(editor)}
+        className="flex flex-wrap items-center gap-1.5 px-3 py-2 min-h-[44px]"
+      >
         {effectiveTab === 'home' && editor && (
           <>
             <button

@@ -25,7 +25,7 @@ import {
   clearAutosave,
   listAutosaves,
   readAutosave,
-  recordRecentFile,
+  noteRecentFile,
   rememberFolderFromFile,
   writeAutosave,
 } from '../store';
@@ -90,7 +90,7 @@ export function registerDocsIpc(): void {
         result = await saveDocxFile(win, targetPath, payload);
       }
       if (!result) return { canceled: true };
-      await recordRecentFile(result.filePath!, 'docs');
+      noteRecentFile(result.filePath!, 'docs');
       return result;
     } catch (err) {
       return { error: formatSaveError(err) };
@@ -136,7 +136,7 @@ export function registerDocsIpc(): void {
         result = await saveDocxFile(win, finalPath, payload);
       }
       if (!result) return { canceled: true };
-      await recordRecentFile(result.filePath!, 'docs');
+      noteRecentFile(result.filePath!, 'docs');
       return result;
     } catch (err) {
       return { error: formatSaveError(err) };
@@ -179,7 +179,7 @@ export function registerDocsIpc(): void {
           // keep exported PDF even if metadata rewrite fails
         }
         await renameWithRetry(tmpPdf, finalPath);
-        await recordRecentFile(finalPath, 'pdf');
+        noteRecentFile(finalPath, 'pdf');
         return { filePath: finalPath, fileName: path.basename(finalPath) };
       } catch (err) {
         return { error: formatSaveError(err, 'Eroare la exportul PDF.') };

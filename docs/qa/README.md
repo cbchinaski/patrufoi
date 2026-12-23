@@ -25,13 +25,18 @@ it was measured on.
 |---|---:|---|
 | Unit (Vitest) | 837 | all passed |
 | Rust engine | 115 | all passed |
-| End to end (Playwright) | 161 | 160 passed, 1 skipped |
+| End to end (Playwright) | 165 | 164 passed, 1 skipped |
 
 The end-to-end tests start the real Electron app with a fresh profile, click and type like a user, save files to disk and
 inspect the result. The skipped test needs real, anonymised school documents, which are not in the repository.
 
 A regression test should fail on the old code. For important fixes this was checked, and in some rounds small faults were
 planted on purpose to see whether the tests would catch them.
+
+**What a different machine found.** Before release, the suite passed on the development PC but five tests failed on a GitHub
+runner with a smaller screen. One was a test that assumed a large window. The others led to real faults: a context menu cut
+off at the bottom of the window, a cell emptied by a quick `Enter` in the formula bar, letters lost after a toolbar click,
+and a save that waited for the recent-files list. All are fixed in 1.0.0, each with a test that fails on the old code.
 
 ## 2. Manual and exploratory testing
 

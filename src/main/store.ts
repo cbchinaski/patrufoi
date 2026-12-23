@@ -229,7 +229,8 @@ export function rememberFolderFromFile(
     if (category === 'documents') {
       data.lastFolder = folder;
     }
-    await persistStore(data);
+    // Folderul e doar o comoditate: dacă nu se poate reține, salvarea documentului merge mai departe.
+    await persistStore(data).catch(() => {});
   });
 }
 
@@ -279,6 +280,15 @@ export function recordRecentFile(filePath: string, kind: DocumentKind): Promise<
     await persistStore(data);
     return data.recentFiles.map((f) => ({ ...f }));
   });
+}
+
+/**
+ * Trece fișierul în Recente fără ca deschiderea sau salvarea să aștepte: dacă lista nu se poate scrie
+ * (antivirus, disc lent), documentul rămâne totuși deschis sau salvat.
+ */
+export function noteRecentFile(filePath: string, kind: DocumentKind): void {
+  grantPath(filePath);
+  recordRecentFile(filePath, kind).catch(() => {});
 }
 
 export function removeRecentFile(filePath: string): Promise<RecentFile[]> {

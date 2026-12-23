@@ -14,7 +14,7 @@ import { rustRenderMetafile, rustXlsxPatch, rustXlsxPivot, rustXlsxRead, rustXls
 import { readSheetExtras } from '../sheet-extras';
 import { findOriginal, hashIfExists } from '../sheet-originals';
 import { readSheetPivotsFile } from '../sheet-pivot-read';
-import { recordRecentFile, rememberFolderFromFile } from '../store';
+import { noteRecentFile, rememberFolderFromFile } from '../store';
 import { buildDialogDefaultPath, formatSaveError } from './shared';
 
 interface SheetSavePayload {
@@ -192,7 +192,7 @@ async function saveSheet(
     const tracked =
       (payload.originalId || payload.targetHash) && path.extname(target).toLowerCase() === '.xlsx';
     const targetHash = tracked ? await hashIfExists(target).catch(() => null) : null;
-    await recordRecentFile(target, 'sheets');
+    noteRecentFile(target, 'sheets');
     return {
       filePath: target,
       fileName: path.basename(target),

@@ -17,7 +17,7 @@ import { importPptxToDeck } from '../pptx-io';
 import { rustRenderMetafile } from '../rust-core';
 import { rustPdfInfo, rustXlsxRead } from '../rust-core';
 import { createOriginal } from '../sheet-originals';
-import { getLastFolder, recordRecentFile } from '../store';
+import { getLastFolder, noteRecentFile } from '../store';
 
 export async function buildDialogDefaultPath(
   suggestedName?: string,
@@ -130,7 +130,7 @@ export async function openFileAtPath(filePath: string): Promise<DocxOpenResult> 
         };
       }
       const info = await rustPdfInfo(resolved).catch(() => undefined);
-      await recordRecentFile(resolved, 'pdf');
+      noteRecentFile(resolved, 'pdf');
       return {
         kind: 'pdf',
         filePath: resolved,
@@ -141,7 +141,7 @@ export async function openFileAtPath(filePath: string): Promise<DocxOpenResult> 
     }
     if (kind === 'slides') {
       const { deck, warnings } = await importPptxToDeck(resolved, { renderMetafile: rustRenderMetafile });
-      await recordRecentFile(resolved, 'slides');
+      noteRecentFile(resolved, 'slides');
       return {
         kind: 'slides',
         filePath: resolved,
@@ -152,7 +152,7 @@ export async function openFileAtPath(filePath: string): Promise<DocxOpenResult> 
     }
     if (kind === 'sheets' && ext === '.xlsx') {
       const opened = await openXlsx(resolved);
-      await recordRecentFile(resolved, 'sheets');
+      noteRecentFile(resolved, 'sheets');
       return opened;
     }
     if (kind === 'sheets') {
@@ -163,7 +163,7 @@ export async function openFileAtPath(filePath: string): Promise<DocxOpenResult> 
               path.basename(resolved, ext) || 'Tabel',
             )
           : await rustXlsxRead(resolved);
-      await recordRecentFile(resolved, 'sheets');
+      noteRecentFile(resolved, 'sheets');
       return {
         kind: 'sheets',
         filePath: resolved,
@@ -182,7 +182,7 @@ export async function openFileAtPath(filePath: string): Promise<DocxOpenResult> 
     }
     if (isMarkdownPath(resolved)) {
       const { html, warnings, markdownFrontmatter } = await importMarkdownToHtml(resolved);
-      await recordRecentFile(resolved, 'docs');
+      noteRecentFile(resolved, 'docs');
       return {
         kind: 'docs',
         filePath: resolved,
@@ -193,7 +193,7 @@ export async function openFileAtPath(filePath: string): Promise<DocxOpenResult> 
       };
     }
     const opened = await openDocx(resolved);
-    await recordRecentFile(resolved, 'docs');
+    noteRecentFile(resolved, 'docs');
     return opened;
   } catch (err) {
     return {

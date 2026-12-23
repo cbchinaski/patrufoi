@@ -11,7 +11,7 @@ import { grantPath, isPathGranted } from '../granted-paths';
 import { renameWithRetry, writeFileAtomic } from '../fs-safe';
 import { exportSlidesToPptx } from '../pptx-io';
 import { rustPdfSetMeta } from '../rust-core';
-import { recordRecentFile, rememberFolderFromFile } from '../store';
+import { noteRecentFile, rememberFolderFromFile } from '../store';
 import { buildDialogDefaultPath, formatSaveError } from './shared';
 
 export function registerSlidesIpc(): void {
@@ -47,7 +47,7 @@ export function registerSlidesIpc(): void {
           // keep exported PDF even if metadata rewrite fails
         }
         await renameWithRetry(tmpPdf, finalPath);
-        await recordRecentFile(finalPath, 'pdf');
+        noteRecentFile(finalPath, 'pdf');
         return { filePath: finalPath, fileName: path.basename(finalPath) };
       } catch (err) {
         return { error: formatSaveError(err, 'Eroare la exportul PDF.') };
@@ -75,7 +75,7 @@ export function registerSlidesIpc(): void {
           await rememberFolderFromFile(targetPath);
         }
         await exportSlidesToPptx(targetPath, payload.deck);
-        await recordRecentFile(targetPath, 'slides');
+        noteRecentFile(targetPath, 'slides');
         return { filePath: targetPath, fileName: path.basename(targetPath) };
       } catch (err) {
         return { error: formatSaveError(err) };
@@ -102,7 +102,7 @@ export function registerSlidesIpc(): void {
         grantPath(finalPath);
         await rememberFolderFromFile(finalPath);
         await exportSlidesToPptx(finalPath, payload.deck);
-        await recordRecentFile(finalPath, 'slides');
+        noteRecentFile(finalPath, 'slides');
         return { filePath: finalPath, fileName: path.basename(finalPath) };
       } catch (err) {
         return { error: formatSaveError(err) };

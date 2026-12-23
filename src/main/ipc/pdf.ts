@@ -36,7 +36,7 @@ import {
 import {
   deleteSignature,
   listSavedSignatures,
-  recordRecentFile,
+  noteRecentFile,
   saveSignature,
 } from '../store';
 
@@ -139,7 +139,7 @@ export function registerPdfIpc(): void {
           return { error: 'Calea fișierului nu este aprobată.' };
         }
         const committed = await commitPdfSession(sessionId, data, targetPath);
-        await recordRecentFile(committed.filePath, 'pdf');
+        noteRecentFile(committed.filePath, 'pdf');
         return committed;
       } catch (err) {
         return { error: formatSaveError(err, 'Eroare la salvarea PDF-ului.') };
@@ -269,7 +269,7 @@ export function registerPdfIpc(): void {
         await rememberFolderFromFile(save.filePath);
 
         const res = await rustPdfReorder(sourcePath, save.filePath, uniqueSorted);
-        await recordRecentFile(save.filePath, 'pdf');
+        noteRecentFile(save.filePath, 'pdf');
         return {
           filePath: save.filePath,
           fileName: path.basename(save.filePath),
@@ -323,7 +323,7 @@ export function registerPdfIpc(): void {
         await rememberFolderFromFile(save.filePath);
 
         const res = await rustPdfMerge(save.filePath, filePaths);
-        await recordRecentFile(save.filePath, 'pdf');
+        noteRecentFile(save.filePath, 'pdf');
         const buf = await fs.readFile(save.filePath);
         return {
           ...res,

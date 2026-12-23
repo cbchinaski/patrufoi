@@ -80,7 +80,7 @@ E construită cu Electron, React și TypeScript, cu un motor Rust pentru PDF și
 
 | Metodă | Ce a acoperit |
 |---|---|
-| **Automat** | 161 de teste Playwright pe aplicația reală, 837 de teste unitare, 115 teste Rust |
+| **Automat** | 165 de teste Playwright pe aplicația reală, 837 de teste unitare, 115 teste Rust |
 | **Manual și exploratoriu** | Sarcini de zi cu zi, făcute de mână de la început la sfârșit; ce am găsit a devenit reparație, funcție sau test |
 | **Comparație cu Microsoft Office** | Fișiere publice reale, deschise, modificate și salvate în PatruFoi, apoi verificate în Word, Excel și PowerPoint |
 | **Calculatoare reale** | Un laptop modest de acasă și o mașină virtuală curată, cu Windows 10 pe 32 de biți, 2 GB RAM și fără rețea |
@@ -106,7 +106,7 @@ să spună, imagini, tabele și reguli de formatare. De aici a pornit un motor n
 | 30 noiembrie | Măsurători pe un laptop modest de acasă; folosirea reală dictează funcțiile următoare | 75 |
 | 19–20 decembrie | Două audituri complete de utilizare; testele unitare cresc de la 108 la 268 într-o noapte | 104 |
 | 22 decembrie | Comparația cu Office; salvarea `.xlsx` și `.docx` e regândită | 139 |
-| 23 decembrie | 1.0.0, prima versiune publică: tabele pivot, șabloane, slide-uri ca în PowerPoint | 161 |
+| 23 decembrie | 1.0.0, prima versiune publică: tabele pivot, șabloane, slide-uri ca în PowerPoint | 165 |
 
 285 de commituri, făcute în 11 zile diferite. Istoricul de lucru rămâne privat; depozitul pornește de la prima versiune publică.
 

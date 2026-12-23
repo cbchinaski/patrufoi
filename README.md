@@ -80,7 +80,7 @@ Testing is the part of this project I care about most. It combined four methods:
 
 | Method | What it covered |
 |---|---|
-| **Automated** | 161 Playwright end-to-end tests on the real desktop app, 837 unit tests, 115 Rust tests |
+| **Automated** | 165 Playwright end-to-end tests on the real desktop app, 837 unit tests, 115 Rust tests |
 | **Manual and exploratory** | Everyday tasks from start to finish, by hand; findings became fixes, features and tests |
 | **Comparison with Microsoft Office** | Public real-world files opened, edited and saved in PatruFoi, then checked in Word, Excel and PowerPoint |
 | **Real hardware** | A modest laptop at home, and a clean 32-bit Windows 10 virtual machine with 2 GB of RAM and no network |
@@ -106,7 +106,7 @@ images, tables and formatting rules. That finding led to a new save engine. In t
 | 30 November | Measured on a modest laptop at home; hands-on use drives the next features | 75 |
 | 19–20 December | Two complete usage audits; unit tests grow from 108 to 268 overnight | 104 |
 | 22 December | Office comparison; `.xlsx` and `.docx` saving redesigned | 139 |
-| 23 December | 1.0.0, the first public version: pivot tables, templates, PowerPoint-like slides | 161 |
+| 23 December | 1.0.0, the first public version: pivot tables, templates, PowerPoint-like slides | 165 |
 
 285 commits, made on 11 separate days. The working history stays private; this repository starts from the first public version.
 

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
+import { keepEditorFocus } from '../../lib/keep-editor-focus';
 import {
   AlertTriangle,
   AlignCenter,
@@ -1475,6 +1476,7 @@ export const SlidesWorkspace: React.FC<SlidesWorkspaceProps> = ({
           <button
             type="button"
             disabled={!activeEditor}
+            onMouseDown={keepEditorFocus(activeEditor)}
             onClick={() => activeEditor?.chain().focus().toggleBold().run()}
             className={`${btnCls(Boolean(activeEditor?.isActive('bold')))} disabled:opacity-35`}
             title="Aldin (Ctrl+B)"
@@ -1484,6 +1486,7 @@ export const SlidesWorkspace: React.FC<SlidesWorkspaceProps> = ({
           <button
             type="button"
             disabled={!activeEditor}
+            onMouseDown={keepEditorFocus(activeEditor)}
             onClick={() => activeEditor?.chain().focus().toggleItalic().run()}
             className={`${btnCls(Boolean(activeEditor?.isActive('italic')))} disabled:opacity-35`}
             title="Cursiv (Ctrl+I)"
@@ -1493,6 +1496,7 @@ export const SlidesWorkspace: React.FC<SlidesWorkspaceProps> = ({
           <button
             type="button"
             disabled={!activeEditor}
+            onMouseDown={keepEditorFocus(activeEditor)}
             onClick={() => activeEditor?.chain().focus().toggleUnderline().run()}
             className={`${btnCls(Boolean(activeEditor?.isActive('underline')))} disabled:opacity-35`}
             title="Subliniat (Ctrl+U)"
@@ -1502,6 +1506,7 @@ export const SlidesWorkspace: React.FC<SlidesWorkspaceProps> = ({
           <button
             type="button"
             disabled={!activeEditor}
+            onMouseDown={keepEditorFocus(activeEditor)}
             onClick={() => activeEditor?.chain().focus().toggleBulletList().run()}
             className={`${btnCls(Boolean(activeEditor?.isActive('bulletList')))} disabled:opacity-35`}
             title="Listă cu puncte"
@@ -1549,6 +1554,7 @@ export const SlidesWorkspace: React.FC<SlidesWorkspaceProps> = ({
           <button
             type="button"
             disabled={!activeEditor}
+            onMouseDown={keepEditorFocus(activeEditor)}
             onClick={() => activeEditor?.chain().focus().setTextAlign('left').run()}
             className={`${btnCls(Boolean(activeEditor?.isActive({ textAlign: 'left' })))} disabled:opacity-35`}
             title="Aliniere stânga"
@@ -1558,6 +1564,7 @@ export const SlidesWorkspace: React.FC<SlidesWorkspaceProps> = ({
           <button
             type="button"
             disabled={!activeEditor}
+            onMouseDown={keepEditorFocus(activeEditor)}
             onClick={() => activeEditor?.chain().focus().setTextAlign('center').run()}
             className={`${btnCls(Boolean(activeEditor?.isActive({ textAlign: 'center' })))} disabled:opacity-35`}
             title="Aliniere centru"
@@ -1567,6 +1574,7 @@ export const SlidesWorkspace: React.FC<SlidesWorkspaceProps> = ({
           <button
             type="button"
             disabled={!activeEditor}
+            onMouseDown={keepEditorFocus(activeEditor)}
             onClick={() => activeEditor?.chain().focus().setTextAlign('right').run()}
             className={`${btnCls(Boolean(activeEditor?.isActive({ textAlign: 'right' })))} disabled:opacity-35`}
             title="Aliniere dreapta"

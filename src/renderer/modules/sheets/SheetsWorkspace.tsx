@@ -372,6 +372,7 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
   const [filterDraftQuery, setFilterDraftQuery] = useState<string>('');
   const [activeFilter, setActiveFilter] = useState<FilterConfig | null>(null);
   const [contextMenu, setContextMenu] = useState<{
+    placed?: boolean;
     x: number;
     y: number;
     /** 'row' / 'col' = meniu deschis pe antet: doar acțiunile pentru rânduri / coloane. */
@@ -609,7 +610,8 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
   const activeCellData = activeSheet.cells[activeKey];
   const activeStyle = activeCellData?.style;
 
-  useEffect(() => {
+  // Înainte de desenare: altfel un Enter rapid ar scrie în celula nouă textul celei dinainte.
+  useLayoutEffect(() => {
     setFormulaInput(cellEditText(activeCellData));
   }, [activeKey, activeCellData?.raw, activeCellData?.isText]);
 
@@ -729,6 +731,16 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
       window.removeEventListener('mousedown', onOutside);
       window.removeEventListener('keydown', onKey);
     };
+  }, [contextMenu]);
+
+  // Meniul are înălțimi diferite după context, așa că se măsoară și se trage înapoi în fereastră.
+  useLayoutEffect(() => {
+    const menu = contextMenuRef.current;
+    if (!contextMenu || contextMenu.placed || !menu) return;
+    const { width, height } = menu.getBoundingClientRect();
+    const x = Math.max(8, Math.min(contextMenu.x, window.innerWidth - width - 8));
+    const y = Math.max(8, Math.min(contextMenu.y, window.innerHeight - height - 8));
+    setContextMenu({ ...contextMenu, x, y, placed: true });
   }, [contextMenu]);
 
   const selectionStats = useMemo(() => {
@@ -2747,9 +2759,7 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
 
   const openHeaderContextMenu = (axis: 'row' | 'col', ev: React.MouseEvent) => {
     ev.preventDefault();
-    const x = Math.min(ev.clientX, Math.max(8, window.innerWidth - 220));
-    const y = Math.min(ev.clientY, Math.max(8, window.innerHeight - 160));
-    setContextMenu({ x, y, scope: axis });
+    setContextMenu({ x: ev.clientX, y: ev.clientY, scope: axis });
   };
 
   const visibleCols = visibleLines(hiddenCols, MAX_GRID_COLS) ?? ALL_COLS;
@@ -3994,9 +4004,7 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
                             endCol: c,
                           });
                         }
-                        const x = Math.min(ev.clientX, Math.max(8, window.innerWidth - 220));
-                        const y = Math.min(ev.clientY, Math.max(8, window.innerHeight - 200));
-                        setContextMenu({ x, y });
+                        setContextMenu({ x: ev.clientX, y: ev.clientY });
                       }}
                       onMouseEnter={() => {
                         if (fillDragRef.current) {
@@ -4416,7 +4424,7 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
           data-testid="pf-sheet-context-menu"
           style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
           data-scope={contextMenu.scope ?? 'cell'}
-          className="fixed z-50 min-w-[200px] py-1 rounded-lg border border-line bg-surface shadow-xl text-xs text-ink"
+          className="fixed z-50 w-max min-w-[200px] max-w-[320px] max-h-[calc(100vh-16px)] overflow-y-auto py-1 rounded-lg border border-line bg-surface shadow-xl text-xs text-ink"
         >
           {!contextMenu.scope && (<>
           <button

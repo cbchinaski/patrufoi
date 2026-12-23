@@ -60,6 +60,7 @@ vi.mock('../../src/main/rust-core', async () => {
 
 import { grantPath } from '../../src/main/granted-paths';
 import { registerSheetsIpc } from '../../src/main/ipc/sheets';
+import { pendingStoreWrites } from '../../src/main/store';
 import { createOriginal, sha256Of } from '../../src/main/sheet-originals';
 
 const workbook: SheetWorkbook = {
@@ -103,6 +104,8 @@ describe('sheets:save / sheets:save-as cu original', () => {
     registerSheetsIpc();
   });
   afterEach(async () => {
+    // Recentele se scriu după ce salvarea s-a încheiat.
+    await pendingStoreWrites();
     await fs.rm(dir, { recursive: true, force: true });
   });
 

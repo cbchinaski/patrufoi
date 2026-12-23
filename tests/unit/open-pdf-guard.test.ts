@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  recordRecentFile: vi.fn(async (_filePath: string, _kind: string) => []),
+  noteRecentFile: vi.fn(async (_filePath: string, _kind: string) => []),
   rustPdfInfo: vi.fn(async (_filePath: string) => ({ pageCount: 1 })),
 }));
 
@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
   ipcMain: { handle() {} },
 }));
 vi.mock('../../src/main/store', () => ({
-  recordRecentFile: mocks.recordRecentFile,
+  noteRecentFile: mocks.noteRecentFile,
   getLastFolder: async () => undefined,
 }));
 vi.mock('../../src/main/rust-core', () => ({
@@ -35,7 +35,7 @@ describe('openFileAtPath: PDF guard before recording recent files (T-037)', () =
 
   beforeEach(async () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pf-pdfguard-'));
-    mocks.recordRecentFile.mockClear();
+    mocks.noteRecentFile.mockClear();
     mocks.rustPdfInfo.mockClear();
   });
 
@@ -56,7 +56,7 @@ describe('openFileAtPath: PDF guard before recording recent files (T-037)', () =
 
     expect(r.error).toContain('nu este un PDF');
     expect(r.kind).not.toBe('pdf');
-    expect(mocks.recordRecentFile).toHaveBeenCalledTimes(0);
+    expect(mocks.noteRecentFile).toHaveBeenCalledTimes(0);
   });
 
   it('G2: rejects a truncated PDF and does not record it as recent', async () => {
@@ -65,7 +65,7 @@ describe('openFileAtPath: PDF guard before recording recent files (T-037)', () =
     const r = (await openFileAtPath(filePath)) as OpenedFile;
 
     expect(r.error).toContain('pe jumătate');
-    expect(mocks.recordRecentFile).toHaveBeenCalledTimes(0);
+    expect(mocks.noteRecentFile).toHaveBeenCalledTimes(0);
   });
 
   it('G3: opens a complete PDF, returns its bytes and records it as recent', async () => {
@@ -77,8 +77,8 @@ describe('openFileAtPath: PDF guard before recording recent files (T-037)', () =
     expect(r.kind).toBe('pdf');
     expect(r.error).toBeUndefined();
     expect(r.pdfData?.byteLength).toBe(size);
-    expect(mocks.recordRecentFile).toHaveBeenCalledTimes(1);
-    expect(mocks.recordRecentFile).toHaveBeenCalledWith(path.resolve(filePath), 'pdf');
+    expect(mocks.noteRecentFile).toHaveBeenCalledTimes(1);
+    expect(mocks.noteRecentFile).toHaveBeenCalledWith(path.resolve(filePath), 'pdf');
   });
 
   it('G4: rejects a plain-text file with an uppercase .PDF extension', async () => {
@@ -87,7 +87,7 @@ describe('openFileAtPath: PDF guard before recording recent files (T-037)', () =
     const r = (await openFileAtPath(filePath)) as OpenedFile;
 
     expect(r.error).toContain('nu este un PDF');
-    expect(mocks.recordRecentFile).toHaveBeenCalledTimes(0);
+    expect(mocks.noteRecentFile).toHaveBeenCalledTimes(0);
   });
 
   it('G5: keeps the rejection messages free of technical English fragments', async () => {

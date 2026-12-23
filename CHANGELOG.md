@@ -13,6 +13,7 @@ Prima versiune publică. Adună tot ce s-a schimbat după 0.9.2, inclusiv versiu
 - Rânduri și coloane ascunse, respectate și în grafice, la tipărire și în `SUBTOTAL`.
 - Rânduri și coloane întregi se selectează din antet; navigare cu `Ctrl` + săgeți.
 - Butoane de aliniere sus, la mijloc și jos.
+- Meniul de clic dreapta rămâne întreg pe ecranele mici.
 - Registrele mari se recalculează și se salvează mai repede.
 
 ### Scriitor
@@ -37,6 +38,8 @@ Prima versiune publică. Adună tot ce s-a schimbat după 0.9.2, inclusiv versiu
 - Galerie cu 32 de șabloane.
 - Avertisment înainte ca o salvare să piardă conținut din fișierul original.
 - Salvarea reîncearcă singură când fișierul e blocat pentru scurt timp.
+- Salvarea nu mai așteaptă actualizarea listei „Recente”.
+- Pe un calculator lent nu se mai pierd litere tastate imediat după un clic pe bara de unelte.
 - Folderele folosite ultima dată sunt ținute minte separat pentru documente și imagini.
 - Installer în română.
 
