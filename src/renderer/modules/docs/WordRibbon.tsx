@@ -314,6 +314,7 @@ export const WordRibbon: React.FC<WordRibbonProps> = ({
           </button>
           <div className="h-4 w-px bg-line mx-1" />
           <button
+            onMouseDown={keepEditorFocus(editor)}
             onClick={() => (onUndoOverride ? onUndoOverride() : editor?.chain().focus().undo().run())}
             disabled={onUndoOverride ? !canUndoOverride : !editor?.can().undo()}
             className={`${btn()} disabled:opacity-35`}
@@ -322,6 +323,7 @@ export const WordRibbon: React.FC<WordRibbonProps> = ({
             <Undo2 className="w-4 h-4" />
           </button>
           <button
+            onMouseDown={keepEditorFocus(editor)}
             onClick={() => (onRedoOverride ? onRedoOverride() : editor?.chain().focus().redo().run())}
             disabled={onRedoOverride ? !canRedoOverride : !editor?.can().redo()}
             className={`${btn()} disabled:opacity-35`}
@@ -343,7 +345,7 @@ export const WordRibbon: React.FC<WordRibbonProps> = ({
         </div>
 
         {/* Ribbon tab selector */}
-        <div className="flex items-center gap-1">
+        <div onMouseDown={keepEditorFocus(editor)} className="flex items-center gap-1">
           {(['home', 'insert', 'layout'] as RibbonTab[]).map((t) => {
             const labels: Record<Exclude<RibbonTab, 'table'>, string> = {
               home: 'Acasă',

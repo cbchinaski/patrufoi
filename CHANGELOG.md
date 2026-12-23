@@ -2,8 +2,9 @@
 
 ## [1.0.1] — 2026-12-24
 
-Aceleași funcții ca în 1.0.0, cu bibliotecile și unealta de construire actualizate.
+Aceleași funcții ca în 1.0.0, cu bibliotecile și unealta de construire actualizate și o corectură în Scriitor.
 
+- Scriitor: pe un calculator lent, literele tastate imediat după schimbarea filei și apăsarea unui buton nu se mai pierd.
 - `electron-builder` 26 și versiuni reparate pentru bibliotecile semnalate de Dependabot; `npm audit` arată 0 vulnerabilități.
 - `image-size`, adusă de biblioteca pentru PowerPoint și nefolosită de PatruFoi, nu mai intră în pachetul instalat.
 

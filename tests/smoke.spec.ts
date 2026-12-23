@@ -11193,6 +11193,33 @@ test('Calculator lent: literele tastate imediat după un buton din bara Scriitor
   }
 });
 
+test('Calculator lent: schimbarea filei și „Anulează” nu iau cursorul din textul Scriitorului', async () => {
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'patrufoi-focus-tab-'));
+  const mdPath = path.join(workDir, 'lista.md');
+  fs.writeFileSync(mdPath, 'început\n', 'utf8');
+  const { app, page, tmpDir } = await launchApp([mdPath]);
+  try {
+    const editor = page.locator('.ProseMirror');
+    await expect(editor).toContainText('început');
+    await editor.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Enter');
+    await slowDown(page, 150);
+    await page.getByRole('button', { name: 'Inserare', exact: true }).click();
+    await page.getByRole('button', { name: 'Acasă', exact: true }).click();
+    await page.locator('button[title="Listă cu marcatori"]').click();
+    await page.keyboard.type('Primul item');
+    await expect(editor.locator('li')).toHaveText('Primul item');
+
+    await page.locator('button[title="Aldin (Ctrl+B)"]').click();
+    await page.locator('button[title="Anulează (Ctrl+Z)"]').click();
+    await expect(editor).toBeFocused({ timeout: 1 });
+  } finally {
+    await closeApp(app, tmpDir);
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
 test('Salvarea reușește și când lista de fișiere recente nu se poate scrie', async () => {
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'patrufoi-recente-'));
   const mdPath = path.join(workDir, 'note.md');

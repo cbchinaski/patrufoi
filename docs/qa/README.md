@@ -25,7 +25,7 @@ it was measured on.
 |---|---:|---|
 | Unit (Vitest) | 837 | all passed |
 | Rust engine | 115 | all passed |
-| End to end (Playwright) | 165 | 164 passed, 1 skipped |
+| End to end (Playwright) | 166 | 165 passed, 1 skipped |
 
 The end-to-end tests start the real Electron app with a fresh profile, click and type like a user, save files to disk and
 inspect the result. The skipped test needs real, anonymised school documents, which are not in the repository.
@@ -37,6 +37,8 @@ planted on purpose to see whether the tests would catch them.
 runner with a smaller screen. One was a test that assumed a large window. The others led to real faults: a context menu cut
 off at the bottom of the window, a cell emptied by a quick `Enter` in the formula bar, letters lost after a toolbar click,
 and a save that waited for the recent-files list. All are fixed in 1.0.0, each with a test that fails on the old code.
+On 1.0.1 the same runner exposed one more: on a slow PC, switching a Writer tab, clicking a button and typing at once lost
+the first letters. It is fixed in 1.0.1, also with a test that fails on the old code.
 
 ## 2. Manual and exploratory testing
 

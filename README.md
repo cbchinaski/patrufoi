@@ -80,7 +80,7 @@ Testing is the part of this project I care about most. It combined four methods:
 
 | Method | What it covered |
 |---|---|
-| **Automated** | 165 Playwright end-to-end tests on the real desktop app, 837 unit tests, 115 Rust tests |
+| **Automated** | 166 Playwright end-to-end tests on the real desktop app, 837 unit tests, 115 Rust tests |
 | **Manual and exploratory** | Everyday tasks from start to finish, by hand; findings became fixes, features and tests |
 | **Comparison with Microsoft Office** | Public real-world files opened, edited and saved in PatruFoi, then checked in Word, Excel and PowerPoint |
 | **Real hardware** | A modest laptop at home, and a clean 32-bit Windows 10 virtual machine with 2 GB of RAM and no network |

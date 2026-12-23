@@ -80,7 +80,7 @@ E construită cu Electron, React și TypeScript, cu un motor Rust pentru PDF și
 
 | Metodă | Ce a acoperit |
 |---|---|
-| **Automat** | 165 de teste Playwright pe aplicația reală, 837 de teste unitare, 115 teste Rust |
+| **Automat** | 166 de teste Playwright pe aplicația reală, 837 de teste unitare, 115 teste Rust |
 | **Manual și exploratoriu** | Sarcini de zi cu zi, făcute de mână de la început la sfârșit; ce am găsit a devenit reparație, funcție sau test |
 | **Comparație cu Microsoft Office** | Fișiere publice reale, deschise, modificate și salvate în PatruFoi, apoi verificate în Word, Excel și PowerPoint |
 | **Calculatoare reale** | Un laptop modest de acasă și o mașină virtuală curată, cu Windows 10 pe 32 de biți, 2 GB RAM și fără rețea |
