@@ -24,6 +24,9 @@ jobs:
       - run: npm run build
       - run: npx playwright test
       - if: failure()
+        name: Show what the app looked like
+        run: Get-ChildItem test-results -Recurse -Filter error-context.md | ForEach-Object { Get-Content $_.FullName -Encoding utf8 }
+      - if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-results

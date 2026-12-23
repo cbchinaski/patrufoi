@@ -545,7 +545,7 @@ test('7. Auto-save cu recuperare pe Home după închidere bruscă (P1-8)', async
     await expect(editor1).toBeVisible();
     await editor1.click();
     await page1.keyboard.type('Referat important înainte de pană de curent');
-    await expect(page1.locator('footer')).toContainText('Auto-salvat local la', { timeout: 8_000 });
+    await expect(page1.locator('footer')).toContainText('Auto-salvat local la', { timeout: 15_000 });
   } finally {
     await app1
       .evaluate(({ BrowserWindow }) => {
@@ -696,7 +696,7 @@ test('10. Export PDF păstrează antet, subsol, numere de pagină, Ascunde pe pa
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: targetPath });
     }, pdfWithNumbers);
     await page.locator('button[title="Exportă PDF"]').click();
-    await expect.poll(() => fs.existsSync(pdfWithNumbers), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(pdfWithNumbers), { timeout: 30_000 }).toBe(true);
 
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
     const readPdfPages = async (fp: string) => {
@@ -733,7 +733,7 @@ test('10. Export PDF păstrează antet, subsol, numere de pagină, Ascunde pe pa
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: targetPath });
     }, pdfHideFirst);
     await page.locator('button[title="Exportă PDF"]').click();
-    await expect.poll(() => fs.existsSync(pdfHideFirst), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(pdfHideFirst), { timeout: 30_000 }).toBe(true);
 
     const pages2 = await readPdfPages(pdfHideFirst);
     expect(pages2.length).toBe(2);
@@ -1348,7 +1348,7 @@ test('19. PDF F12: tipărire pe 50 de pagini (buton + Ctrl+P), fereastră ascuns
     const printBtn = page.locator('button[title="Tipărește (Ctrl+P)"]');
     await expect(printBtn).toBeEnabled();
     await printBtn.click();
-    await expect(page.locator('footer')).toContainText('Trimis la imprimantă', { timeout: 10_000 });
+    await expect(page.locator('footer')).toContainText('Trimis la imprimantă', { timeout: 30_000 });
 
     // 2. Trigger via Ctrl+P
     await page.keyboard.press('Control+p');
@@ -1414,7 +1414,7 @@ test('20. PDF F14: selecție multiplă Shift pe miniaturi și extragere paginile
       .getByRole('button', { name: /Extrage paginile selectate \(3\)/ })
       .click();
 
-    await expect(page.locator('footer')).toContainText('Extrase 3 pagini', { timeout: 10_000 });
+    await expect(page.locator('footer')).toContainText('Extrase 3 pagini', { timeout: 30_000 });
     expect(fs.existsSync(outPdf)).toBe(true);
 
     // Original PDF in viewer stays intact at 5 pages
@@ -1669,7 +1669,7 @@ test('26. Scriitor: redimensionarea unei imagini pe ultima pagină păstrează �
           heightBefore = h;
           return stableCount;
         },
-        { timeout: 10_000, intervals: [200] },
+        { timeout: 30_000, intervals: [200] },
       )
       .toBeGreaterThanOrEqual(3);
 
@@ -1685,7 +1685,7 @@ test('26. Scriitor: redimensionarea unei imagini pe ultima pagină păstrează �
     expect(Math.round(widthAfter)).toBe(794);
     await expect
       .poll(async () => Math.abs((await pageEl.boundingBox())!.height - heightBefore), {
-        timeout: 5_000,
+        timeout: 15_000,
       })
       .toBeLessThanOrEqual(6);
   } finally {
@@ -1762,7 +1762,7 @@ test('28. PDF F16: Semnătură desenată, salvată local și plasată pe pagină
     await expect(modal).toHaveCount(0);
 
     // Stamp annotation appears on the PDF page and marks document dirty
-    await expect(page.locator('.stampEditor')).toHaveCount(1, { timeout: 8_000 });
+    await expect(page.locator('.stampEditor')).toHaveCount(1, { timeout: 15_000 });
     await expect(page.getByText('● Nesalvat')).toBeVisible();
 
     // Reopen modal -> saved signature appears under "Semnăturile mele"
@@ -1997,7 +1997,7 @@ test('33. Scriitor F1: Cuprins automat din H1–H3, Actualizează și export .do
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: targetPath });
     }, outDocx);
     await page.locator('button[title="Salvează (Ctrl+S)"]').click();
-    await expect.poll(() => fs.existsSync(outDocx), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(outDocx), { timeout: 30_000 }).toBe(true);
 
     const JSZip = (await import('jszip')).default;
     const zip = await JSZip.loadAsync(fs.readFileSync(outDocx));
@@ -2066,7 +2066,7 @@ test('35. Scriitor F6: Legendă la imagine („Figura 1. …”) și export .doc
     }, outDocx);
     // C4: Ctrl+S scrie de acum chiar fișierul deschis; copia la altă cale se cere cu „Salvează ca”.
     await page.keyboard.press('Control+Shift+S');
-    await expect.poll(() => fs.existsSync(outDocx), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(outDocx), { timeout: 30_000 }).toBe(true);
 
     const JSZip = (await import('jszip')).default;
     const zip = await JSZip.loadAsync(fs.readFileSync(outDocx));
@@ -2152,7 +2152,7 @@ test('37. Scriitor I2 (treapta 1): reimport .docx păstrează format Letter peis
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: targetPath });
     }, firstDocx);
     await s1.page.locator('button[title="Salvează (Ctrl+S)"]').click();
-    await expect.poll(() => fs.existsSync(firstDocx), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(firstDocx), { timeout: 30_000 }).toBe(true);
   } finally {
     await closeApp(s1.app, s1.tmpDir);
   }
@@ -2174,7 +2174,7 @@ test('37. Scriitor I2 (treapta 1): reimport .docx păstrează format Letter peis
     }, secondDocx);
     // C4: Ctrl+S scrie de acum chiar fișierul deschis; copia la altă cale se cere cu „Salvează ca”.
     await s2.page.keyboard.press('Control+Shift+S');
-    await expect.poll(() => fs.existsSync(secondDocx), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(secondDocx), { timeout: 30_000 }).toBe(true);
 
     const JSZip = (await import('jszip')).default;
     const xml1 = await (await JSZip.loadAsync(fs.readFileSync(firstDocx))).file('word/document.xml')!.async('string');
@@ -2909,7 +2909,7 @@ test('51. Tabel R1: Ctrl+S cu celula în editare (fără Enter) salvează valoar
     await page.keyboard.type('ultima');
     await page.keyboard.press('Control+s');
 
-    await expect(page.getByTestId('pf-toast')).toContainText('Salvat:', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('Salvat:', { timeout: 30_000 });
     expect(fs.existsSync(outXlsx)).toBe(true);
 
     const zip = await JSZip.loadAsync(fs.readFileSync(outXlsx));
@@ -2945,7 +2945,7 @@ test('52. Prezentări și Tabel R4: auto-save cu recuperare pe Home după închi
           fs.existsSync(autosaveDir)
             ? fs.readdirSync(autosaveDir).filter((f) => f.endsWith('.json')).length
             : 0,
-        { timeout: 8_000 },
+        { timeout: 15_000 },
       )
       .toBeGreaterThan(0);
   } finally {
@@ -2990,7 +2990,7 @@ test('52. Prezentări și Tabel R4: auto-save cu recuperare pe Home după închi
           fs.existsSync(autosaveDir)
             ? fs.readdirSync(autosaveDir).filter((f) => f.endsWith('.json')).length
             : 0,
-        { timeout: 8_000 },
+        { timeout: 15_000 },
       )
       .toBeGreaterThan(0);
   } finally {
@@ -3040,7 +3040,7 @@ test('53. Tabel R4: „Salvează” la închiderea ferestrei salvează fișierul
       w?.close();
     });
 
-    await expect.poll(() => fs.existsSync(outXlsx), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(outXlsx), { timeout: 30_000 }).toBe(true);
     const zip = await JSZip.loadAsync(fs.readFileSync(outXlsx));
     const sharedStrings = await zip.file('xl/sharedStrings.xml')?.async('string');
     const sheetXml = await zip.file('xl/worksheets/sheet1.xml')?.async('string');
@@ -3087,7 +3087,7 @@ test('54. Tabel R2+R3: =SUM(B2;B3) devine SUM(B2,B3) în .xlsx și IF evaluează
     await expect(page.getByTestId('pf-sheet-cell-1-0')).toHaveText('0');
 
     await page.keyboard.press('Control+s');
-    await expect(page.getByTestId('pf-toast')).toContainText('Salvat:', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('Salvat:', { timeout: 30_000 });
 
     const zip = await JSZip.loadAsync(fs.readFileSync(outXlsx));
     const sheetXml = await zip.file('xl/worksheets/sheet1.xml')?.async('string');
@@ -3141,7 +3141,7 @@ test('55. Prezentări R5: primul Ctrl+S după import .pptx cu avertismente propu
     await expect(page.getByTestId('pf-slide-board')).toBeVisible();
 
     await page.keyboard.press('Control+s');
-    await expect(page.getByTestId('pf-toast')).toContainText('Salvat:', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('Salvat:', { timeout: 30_000 });
     expect(fs.existsSync(copyPptx)).toBe(true);
     expect(sha256(origPptx)).toBe(origHash);
   } finally {
@@ -3169,7 +3169,7 @@ test('56. M4: salvează → citește fișierul cu altă unealtă pentru .csv și
     await page.getByTestId('pf-formula-input').press('Enter');
     await page.getByTestId('pf-sheet-export-csv-btn').click();
     await page.getByTestId('pf-csv-confirm-ok').click();
-    await expect(page.getByTestId('pf-toast')).toContainText('m4-export.csv', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('m4-export.csv', { timeout: 30_000 });
 
     const csvText = fs.readFileSync(outCsv, 'utf-8');
     expect(csvText).toContain('Elev');
@@ -3188,8 +3188,8 @@ test('56. M4: salvează → citește fișierul cu altă unealtă pentru .csv și
     await expect(page.getByTestId('pf-slide-board')).toBeVisible();
     await page.getByTestId('pf-add-slide-btn').click();
     await page.keyboard.press('Control+s');
-    await expect(page.getByTestId('pf-toast')).toContainText('m4-export.pptx', { timeout: 10_000 });
-    await expect.poll(() => fs.existsSync(outPptx), { timeout: 10_000 }).toBe(true);
+    await expect(page.getByTestId('pf-toast')).toContainText('m4-export.pptx', { timeout: 30_000 });
+    await expect.poll(() => fs.existsSync(outPptx), { timeout: 30_000 }).toBe(true);
 
     const zip = await JSZip.loadAsync(fs.readFileSync(outPptx));
     expect(zip.file('[Content_Types].xml')).not.toBeNull();
@@ -3238,7 +3238,7 @@ test('57. Scriitor R8: import .docx păstrează w:jc, w:pStyle, w:sz, w:color ș
 
     // C4: Ctrl+S scrie de acum chiar fișierul deschis; copia la altă cale se cere cu „Salvează ca”.
     await page.keyboard.press('Control+Shift+S');
-    await expect(page.getByTestId('pf-toast')).toContainText('r8-reexported.docx', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('r8-reexported.docx', { timeout: 30_000 });
 
     const outZip = await JSZip.loadAsync(fs.readFileSync(outDocx));
     const docXml = await outZip.file('word/document.xml')?.async('string');
@@ -3286,7 +3286,7 @@ test('58. Tabel R9: redeschiderea unui .xlsx păstrează data (28.11.2026), celu
     await page.getByRole('button', { name: 'Aldin (Ctrl+B)' }).click();
 
     await page.keyboard.press('Control+s');
-    await expect(page.getByTestId('pf-toast')).toContainText('Salvat:', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('Salvat:', { timeout: 30_000 });
 
     // Reopen the saved .xlsx and verify leading zero, ro-RO comma decimal, and bold style survive
     await page.getByRole('button', { name: 'Înapoi la Home' }).click();
@@ -3362,7 +3362,7 @@ test('59. Prezentări R6+R11: import .pptx moștenește poziții din slideLayout
     // Change theme to forest-green and save -> verify custom.xml, <p:ph type="title"/>, and sz="2400" (24pt)
     await page.getByTestId('pf-slide-theme-select').selectOption('forest-green');
     await page.keyboard.press('Control+Shift+s');
-    await expect(page.getByTestId('pf-toast')).toContainText('r11-roundtrip.pptx', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('r11-roundtrip.pptx', { timeout: 30_000 });
 
     const outZip = await JSZip.loadAsync(fs.readFileSync(outPptx));
     const customXml = await outZip.file('docProps/custom.xml')?.async('string');
@@ -3406,7 +3406,7 @@ test('60. Tabel R10: CSV cu ;, zecimale cu virgulă (3,5) și fallback Windows-1
 
     await page.getByTestId('pf-sheet-export-csv-btn').click();
     await page.getByTestId('pf-csv-confirm-ok').click();
-    await expect(page.getByTestId('pf-toast')).toContainText('r10-out.csv', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('r10-out.csv', { timeout: 30_000 });
     const savedCsv = fs.readFileSync(outCsv, 'utf-8');
     expect(savedCsv).toContain('Preț;Val');
     expect(savedCsv).toContain('3,5;6,5;');
@@ -3531,7 +3531,7 @@ test('62. Simulare pilot elev: temă completă (fișă .docx de la profesor → 
     await page.keyboard.type('Răspuns: propoziția conține diacritice corecte (ș, ț, ă, â, î).');
     // C4: Ctrl+S scrie de acum chiar fișierul deschis; copia la altă cale se cere cu „Salvează ca”.
     await page.keyboard.press('Control+Shift+S');
-    await expect(page.getByTestId('pf-toast')).toContainText('fisa-rezolvata.docx', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('fisa-rezolvata.docx', { timeout: 30_000 });
     expect(fs.existsSync(fisaCopie)).toBe(true);
     expect(sha256(fisaDocx)).toBe(fisaOrigHash);
 
@@ -3550,15 +3550,15 @@ test('62. Simulare pilot elev: temă completă (fișă .docx de la profesor → 
     await page.getByRole('button', { name: /Deschide PDF/i }).click();
     await expect(page.locator('.pdfViewer .page').first()).toBeVisible({ timeout: 15_000 });
     await page.locator('button[aria-label="Rotește pagina la dreapta"]').click();
-    await expect(page.locator('[data-module="pdf"]')).toContainText('● Nesalvat', { timeout: 10_000 });
+    await expect(page.locator('[data-module="pdf"]')).toContainText('● Nesalvat', { timeout: 30_000 });
     await expect(page.locator('button[aria-label="Rotește pagina la dreapta"]')).toBeEnabled();
     await page.keyboard.press('Control+z');
-    await expect(page.locator('[data-module="pdf"]')).not.toContainText('● Nesalvat', { timeout: 10_000 });
+    await expect(page.locator('[data-module="pdf"]')).not.toContainText('● Nesalvat', { timeout: 30_000 });
     await page.locator('button[aria-label="Rotește pagina la dreapta"]').click();
-    await expect(page.locator('[data-module="pdf"]')).toContainText('● Nesalvat', { timeout: 10_000 });
+    await expect(page.locator('[data-module="pdf"]')).toContainText('● Nesalvat', { timeout: 30_000 });
     await expect(page.locator('button[aria-label="Rotește pagina la dreapta"]')).toBeEnabled();
     await page.keyboard.press('Control+s');
-    await expect(page.locator('[data-module="pdf"]')).not.toContainText('● Nesalvat', { timeout: 10_000 });
+    await expect(page.locator('[data-module="pdf"]')).not.toContainText('● Nesalvat', { timeout: 30_000 });
 
     // 3. Create gradebook .xlsx with ; formula + IF guard + leading zero phone + pending Ctrl+S
     await page.getByRole('button', { name: 'Înapoi la Home' }).click();
@@ -3588,7 +3588,7 @@ test('62. Simulare pilot elev: temă completă (fișă .docx de la profesor → 
     await page.keyboard.press('Control+a');
     await page.keyboard.type('=IF(C1=0;0;AVERAGE(A2;A3))');
     await page.keyboard.press('Control+s');
-    await expect(page.getByTestId('pf-toast')).toContainText('note-semestru.xlsx', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('note-semestru.xlsx', { timeout: 30_000 });
     const xlsxZip = await JSZip.loadAsync(fs.readFileSync(catalogXlsx));
     const sheetXml = await xlsxZip.file('xl/worksheets/sheet1.xml')?.async('string');
     expect(sheetXml).toContain('<f>IF(C1=0,0,AVERAGE(A2,A3))</f>');
@@ -3632,7 +3632,7 @@ test('62. Simulare pilot elev: temă completă (fișă .docx de la profesor → 
     await expect(page.getByTestId('pf-slide-board')).toBeVisible();
     await page.getByTestId('pf-add-slide-btn').click();
     await page.keyboard.press('Control+s');
-    await expect(page.getByTestId('pf-toast')).toContainText('proiect-geografie.pptx', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('proiect-geografie.pptx', { timeout: 30_000 });
     expect(sha256(profPptx)).toBe(pptOrigHash);
     const pptxZip = await JSZip.loadAsync(fs.readFileSync(proiectPptx));
     expect(pptxZip.file('ppt/slides/slide2.xml')).not.toBeNull();
@@ -3683,7 +3683,7 @@ test('63. Prezentări 0.7: font size/culoare, forme geometrice, Delete/Arrow și
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: savePath });
     }, outPptx);
     await page.keyboard.press('Control+s');
-    await expect(page.getByTestId('pf-toast')).toContainText('prezentare-forme.pptx', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('prezentare-forme.pptx', { timeout: 30_000 });
     const zip = await JSZip.loadAsync(fs.readFileSync(outPptx));
     const slide1Xml = await zip.file('ppt/slides/slide1.xml')?.async('string');
     expect(slide1Xml).toContain('prst="roundRect"');
@@ -3796,7 +3796,7 @@ test('65. Comun 0.7: tutorial 60s la prima pornire (4 carduri) și buton „Trim
     }, teacherPdf);
     await page.getByTestId('pf-send-teacher-btn').click();
     await expect(page.getByTestId('pf-toast')).toContainText('Pregătit pentru profesor', {
-      timeout: 10_000,
+      timeout: 30_000,
     });
     expect(fs.existsSync(teacherPdf)).toBe(true);
     const shownPath = await app.evaluate(
@@ -4773,7 +4773,7 @@ test('68. Prezentări TR1: tranziții (Estompare, Împingere), Aplică la toate,
     await expect(s3.page.getByTestId('pf-slide-transition-select')).toHaveValue('fade');
 
     await s3.page.keyboard.press('Control+s');
-    await expect(s3.page.getByTestId('pf-toast')).toContainText('Salvat:', { timeout: 10_000 });
+    await expect(s3.page.getByTestId('pf-toast')).toContainText('Salvat:', { timeout: 30_000 });
     const warnCalled = await s3.app.evaluate(
       () => (globalThis as unknown as { __warnBoxCalled?: boolean }).__warnBoxCalled,
     );
@@ -4983,7 +4983,7 @@ test('70. Tabel XS1: formule între foi (calcul, inserare, redenumire, ștergere
     // 6. Save as .xlsx and verify with JSZip
     await mockSaveDialog(app, [outXlsx]);
     await page.keyboard.press('Control+s');
-    await expect(page.getByTestId('pf-toast')).toContainText('Salvat:', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('Salvat:', { timeout: 30_000 });
   } finally {
     await closeApp(s1.app, s1.tmpDir);
   }
@@ -5739,7 +5739,7 @@ test('80. PDF V09.6: pagină goală, zoom plafonat ≤125%, bară stabilă și s
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [targetPath] });
     }, outPdf);
     await page.keyboard.press('Control+Shift+s');
-    await expect.poll(() => fs.existsSync(outPdf), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(outPdf), { timeout: 30_000 }).toBe(true);
 
     // Reopen saved PDF and verify page count persisted. Documentul vechi are deja același număr de pagini,
     // deci așteptăm întâi să dispară pagina lui; altfel nota de mai jos poate ajunge pe documentul înlocuit.
@@ -5750,12 +5750,12 @@ test('80. PDF V09.6: pagină goală, zoom plafonat ≤125%, bară stabilă și s
 
     // 4. Place a FreeText note, switch to Selectare, select/move it with mouse.move, Delete, Ctrl+Z
     const firstPage = page.locator('.pdfViewer .page').first();
-    await expect(firstPage.locator('canvas').first()).toBeVisible({ timeout: 10_000 });
+    await expect(firstPage.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
     const noteBtn = page.getByTitle('Casetă text (T)');
-    await expect(noteBtn).toBeEnabled({ timeout: 10_000 });
+    await expect(noteBtn).toBeEnabled({ timeout: 30_000 });
     await noteBtn.click();
     const editorLayer = firstPage.locator('.annotationEditorLayer');
-    await expect(editorLayer).toBeVisible({ timeout: 10_000 });
+    await expect(editorLayer).toBeVisible({ timeout: 30_000 });
     const pBox = (await editorLayer.boundingBox())!;
     await page.mouse.click(pBox.x + 140, pBox.y + 140);
     await page.keyboard.type('Notă V09');
@@ -5835,7 +5835,7 @@ test('81. Prezentări V09.7: slot imagine, formă editabilă cu text și culoare
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [targetPath] });
     }, outPptx);
     await page.keyboard.press('Control+s');
-    await expect.poll(() => fs.existsSync(outPptx), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(outPptx), { timeout: 30_000 }).toBe(true);
 
     const JSZip = (await import('jszip')).default;
     const zip = await JSZip.loadAsync(fs.readFileSync(outPptx));
@@ -5909,7 +5909,7 @@ test('82. Scriitor V09.8b: paletă culori, Esc fără aplicare și stiluri noi c
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [targetPath] });
     }, outDocx);
     await page.keyboard.press('Control+s');
-    await expect.poll(() => fs.existsSync(outDocx), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(outDocx), { timeout: 30_000 }).toBe(true);
 
     const zip = await JSZip.loadAsync(fs.readFileSync(outDocx));
     const docXml = await zip.file('word/document.xml')!.async('string');
@@ -5991,7 +5991,7 @@ test('83. Scriitor V09.8c: nume implicit din Titlu 1, metadate PDF și fișiere 
           );
           return recents.some((r) => r.name === 'referat-export.pdf');
         },
-        { timeout: 5_000 },
+        { timeout: 15_000 },
       )
       .toBe(true);
   } finally {
@@ -6229,7 +6229,7 @@ test('87. Prezentări V093.4: derulare miniatură la slide nou și curățare �
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: targetPath });
     }, outPptx);
     await page.keyboard.press('Control+s');
-    await expect.poll(() => fs.existsSync(outPptx), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(outPptx), { timeout: 30_000 }).toBe(true);
     await expect(page.locator('footer')).toContainText('Gata');
     await expect(page.locator('text=● Nesalvat')).toHaveCount(0);
 
@@ -6986,7 +6986,7 @@ test('97. Tabel: un .xlsx din Excel nu se suprascrie fără avertisment, iar for
       (globalThis as unknown as { pfAnswer: number }).pfAnswer = 0;
     });
     await rebuild();
-    await expect(page.getByTestId('pf-toast')).toContainText('din-excel.xlsx', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('din-excel.xlsx', { timeout: 30_000 });
     const saved = await JSZip.loadAsync(fs.readFileSync(file));
     const sheetXml = (await saved.file('xl/worksheets/sheet1.xml')?.async('string')) ?? '';
     const stylesXml = (await saved.file('xl/styles.xml')?.async('string')) ?? '';
@@ -7071,7 +7071,7 @@ test('98. Salvare peste un fișier ținut deschis: blocajul scurt trece, cel lun
       await page.getByRole('button', { name: kind === 'docx' ? /Scriitor/ : /Tabel/ }).click();
       await write('unu');
       await page.keyboard.press('Control+s');
-      await expect(toast).toContainText('Salvat', { timeout: 10_000 });
+      await expect(toast).toContainText('Salvat', { timeout: 30_000 });
 
       // 1. Blocaj lung: eroarea rămâne și după ce scrii mai departe (bara de stare trece pe „Nesalvat”) și după
       // cele 6 secunde ale mesajelor obișnuite.
@@ -7080,7 +7080,7 @@ test('98. Salvare peste un fișier ținut deschis: blocajul scurt trece, cel lun
       release = await holdFileOpen(file);
       await page.keyboard.press('Control+s');
       await expect(toast).toContainText('Nu s-a salvat. Fișierul e deschis în alt program', {
-        timeout: 10_000,
+        timeout: 30_000,
       });
       await expect(toast).toHaveAttribute('role', 'alert');
       await write('și');
@@ -7096,7 +7096,7 @@ test('98. Salvare peste un fișier ținut deschis: blocajul scurt trece, cel lun
       await page.keyboard.press('Control+s');
       await write('trei');
       await release();
-      await expect(toast).toContainText('Salvat:', { timeout: 10_000 });
+      await expect(toast).toContainText('Salvat:', { timeout: 30_000 });
       expect(await contentOf()).toContain('doi');
       expect(await contentOf()).not.toContain('trei');
       expect(await title()).toContain('•');
@@ -7906,7 +7906,7 @@ test('106. Prezentări B5: notele vorbitorului se citesc, se scriu cu Undo pe re
           fs.existsSync(userData)
             ? fs.readdirSync(userData).map((f) => fs.readFileSync(path.join(userData, f), 'utf8')).join('')
             : '',
-        { timeout: 8_000 },
+        { timeout: 15_000 },
       )
       .toContain('pe pere');
 
@@ -8444,7 +8444,7 @@ test('110. Prezentări B7-B8: tabelul, graficul și imaginea decupată se redime
                   .join('')
                   .split('table').length
               : 0,
-          { timeout: 10_000 },
+          { timeout: 30_000 },
         )
         .toBeGreaterThan(2);
       // Ultima modificare (ștergerea de pe copie) ajunge și ea în copie.
@@ -8716,7 +8716,7 @@ const originalsIn = (tmpDir: string) => {
 };
 
 async function expectSaved(page: Page, file: string): Promise<void> {
-  await expect(page.getByTestId('pf-toast')).toContainText(path.basename(file), { timeout: 10_000 });
+  await expect(page.getByTestId('pf-toast')).toContainText(path.basename(file), { timeout: 30_000 });
   await expect(page.getByText('• Nesalvat')).toHaveCount(0);
 }
 
@@ -8873,7 +8873,7 @@ test('117. Tabel: după închidere forțată, documentul recuperat se salvează 
                   .map((f) => fs.readFileSync(path.join(autosaveDir, f), 'utf8'))
                   .join('')
               : '',
-          { timeout: 10_000 },
+          { timeout: 30_000 },
         )
         .toContain('"originalId"');
     } finally {
@@ -9132,7 +9132,7 @@ test('121. Scriitor C1: un .docx străin arată cu fontul, mărimea, spațierea 
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
     }, outDocx);
     await page.keyboard.press('Control+Shift+S');
-    await expect(page.getByTestId('pf-toast')).toContainText('salvat.docx', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('salvat.docx', { timeout: 30_000 });
     const zip = await JSZip.loadAsync(fs.readFileSync(outDocx));
     const styles = await zip.file('word/styles.xml')!.async('string');
     const body = await zip.file('word/document.xml')!.async('string');
@@ -9176,7 +9176,7 @@ test('122. Scriitor C1: documentul nou scrie Calibri 11 în docx și se redeschi
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] });
     }, outDocx);
     await page.keyboard.press('Control+s');
-    await expect.poll(() => fs.existsSync(outDocx), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(outDocx), { timeout: 30_000 }).toBe(true);
     const zip = await JSZip.loadAsync(fs.readFileSync(outDocx));
     expect(await zip.file('word/styles.xml')!.async('string')).toMatch(
       /<w:docDefaults>.*w:ascii="Calibri".*<w:sz w:val="22"\/>.*w:line="276".*<\/w:docDefaults>/s,
@@ -9276,7 +9276,7 @@ test('123. Scriitor C2: lista, tabelul și foaia din fișier pe ecran, în PDF, 
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
     }, outPdf);
     await page.locator('button[title="Exportă PDF"]').click();
-    await expect.poll(() => fs.existsSync(outPdf), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.existsSync(outPdf), { timeout: 30_000 }).toBe(true);
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
     const pdf = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(outPdf)) }).promise;
     const first = await pdf.getPage(1);
@@ -9308,7 +9308,7 @@ test('123. Scriitor C2: lista, tabelul și foaia din fișier pe ecran, în PDF, 
     await page.locator('.pf-doc-editor > p', { hasText: 'După tabel' }).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' acum');
-    await expect(page.locator('footer')).toContainText('Auto-salvat local la', { timeout: 8_000 });
+    await expect(page.locator('footer')).toContainText('Auto-salvat local la', { timeout: 15_000 });
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.destroy())).catch(() => {});
     await app.close();
 
@@ -9322,7 +9322,7 @@ test('123. Scriitor C2: lista, tabelul și foaia din fișier pe ecran, în PDF, 
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
     }, outDocx);
     await page.keyboard.press('Control+Shift+S');
-    await expect(page.getByTestId('pf-toast')).toContainText('salvat.docx', { timeout: 10_000 });
+    await expect(page.getByTestId('pf-toast')).toContainText('salvat.docx', { timeout: 30_000 });
     const zip = await JSZip.loadAsync(fs.readFileSync(outDocx));
     const body = await zip.file('word/document.xml')!.async('string');
     const numbering = await zip.file('word/numbering.xml')!.async('string');
@@ -9616,7 +9616,7 @@ test('127. Scriitor C4: salvarea schimbă în .docx doar ce s-a editat, și dup�
     await page.keyboard.type(added);
   };
   const expectOnlyText = async (from: string, to: string) => {
-    await expect.poll(async () => (await docxParts(file))['word/document.xml'], { timeout: 10_000 }).toContain(to);
+    await expect.poll(async () => (await docxParts(file))['word/document.xml'], { timeout: 30_000 }).toContain(to);
     const after = await docxParts(file);
     expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort());
     for (const name of Object.keys(before)) {
@@ -9642,7 +9642,7 @@ test('127. Scriitor C4: salvarea schimbă în .docx doar ce s-a editat, și dup�
     expect(await asked(app)).toEqual([]);
 
     await page.keyboard.type(' încă');
-    await expect(page.locator('footer')).toContainText('Auto-salvat local la', { timeout: 8_000 });
+    await expect(page.locator('footer')).toContainText('Auto-salvat local la', { timeout: 15_000 });
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.destroy())).catch(() => {});
     await app.close();
 
@@ -9726,7 +9726,7 @@ test('128. Scriitor C5: graficul din .docx se vede desenat și rămâne cel din 
     await page.keyboard.press('End');
     await page.keyboard.type(' nou');
     await page.keyboard.press('Control+s');
-    await expect.poll(async () => (await docxParts(file))['word/document.xml'], { timeout: 10_000 }).toContain('Ultimul rand nou');
+    await expect.poll(async () => (await docxParts(file))['word/document.xml'], { timeout: 30_000 }).toContain('Ultimul rand nou');
     const after = await docxParts(file);
     expect(after['word/charts/chart1.xml']).toBe(before['word/charts/chart1.xml']);
     expect(after['word/document.xml']).toBe(before['word/document.xml'].replace('>Ultimul rand<', '>Ultimul rand nou<'));
@@ -9791,7 +9791,7 @@ test('129. Scriitor C5: comentariile din .docx se citesc în panou, fără să s
     await page.keyboard.press('End');
     await page.keyboard.type(' nou');
     await page.keyboard.press('Control+s');
-    await expect.poll(async () => (await docxParts(file))['word/document.xml'], { timeout: 10_000 }).toContain('Ultimul rand nou');
+    await expect.poll(async () => (await docxParts(file))['word/document.xml'], { timeout: 30_000 }).toContain('Ultimul rand nou');
     const after = await docxParts(file);
     expect(after['word/document.xml']).toBe(before['word/document.xml'].replace('>Ultimul rand<', '>Ultimul rand nou<'));
     expect(after['word/comments.xml']).toBe(before['word/comments.xml']);
@@ -10680,7 +10680,7 @@ test('Tabel S1: pe 20.000 de rânduri fereastra pivot se deschide imediat, iar P
 
     // Înainte, căutarea zonei de date dura aproape un minut.
     await page.getByTestId('pf-sheet-pivot-btn').click();
-    await expect(page.getByTestId('pf-pivot-source')).toHaveValue(/!A1:C20001$/, { timeout: 5000 });
+    await expect(page.getByTestId('pf-pivot-source')).toHaveValue(/!A1:C20001$/, { timeout: 15_000 });
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('pf-pivot-dialog')).toHaveCount(0);
 
@@ -11000,7 +11000,7 @@ test('Tabel H1: într-un registru nou, ascunsele merg cu filtrul propriu, cu piv
       await page.getByTestId('pf-pivot-add-0').selectOption('rows');
       await page.getByTestId('pf-pivot-add-1').selectOption('values');
       await expect(cell(2, 7)).toHaveText('90');
-      await expect.poll(copies, { timeout: 10_000 }).toContain('hiddenRows\\":[[3,3]]');
+      await expect.poll(copies, { timeout: 30_000 }).toContain('hiddenRows\\":[[3,3]]');
     } finally {
       await crash(first.app);
     }

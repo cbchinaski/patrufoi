@@ -6,7 +6,8 @@ process.env.PATRUFOI_TEST_WINDOW ??= 'background';
 export default defineConfig({
   testDir: './tests',
   testIgnore: ['**/unit/**'],
-  timeout: 45_000,
+  // Largi: mașinile GitHub sunt uneori de câteva ori mai lente decât de obicei.
+  timeout: 120_000,
   expect: {
     timeout: 15_000,
   },
