@@ -1,0 +1,19 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+dist-electron/
+release/
+
+# Native Rust build outputs
+native/patrufoi-core/target/
+native/patrufoi-core/dist/
+
+# Temporary & local files
+*.patrufoi.tmp
+.env
+.env.*
+.dev-notes/
+test-results/
+playwright-report/
+.DS_Store
+Thumbs.db

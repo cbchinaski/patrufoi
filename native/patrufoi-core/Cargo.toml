@@ -1,0 +1,21 @@
+[package]
+name = "patrufoi-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "PatruFoi native Rust engine for PDF and complex XLSX operations (100% offline)"
+
+[dependencies]
+calamine = "0.38"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+lopdf = "0.47"
+quick-xml = "0.42"
+rust_xlsxwriter = "0.104"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+zip = { version = "9.8", default-features = false, features = ["deflate"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

@@ -1,0 +1,906 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-app: var(--pf-bg-app);
+  --color-surface: var(--pf-surface);
+  --color-surface-2: var(--pf-surface-2);
+  --color-line: var(--pf-border);
+  --color-line-strong: var(--pf-border-strong);
+  --color-ink: var(--pf-text);
+  --color-ink-2: var(--pf-text-2);
+  --color-ink-3: var(--pf-text-3);
+  --color-canvas: var(--pf-canvas);
+  --color-accent: var(--pf-accent);
+}
+
+:root {
+  --pf-bg-app: #f4f5f7;
+  --pf-surface: #ffffff;
+  --pf-surface-2: #f8f9fb;
+  --pf-border: #e3e6ea;
+  --pf-border-strong: #d3d8de;
+  --pf-text: #1b1f24;
+  --pf-text-2: #5b6470;
+  --pf-text-3: #8a929c;
+  --pf-canvas: #e7e9ec;
+  --pf-docs: #3557d4;
+  --pf-pdf: #d23f3f;
+  --pf-sheets: #1e8e5a;
+  --pf-slides: #e0782f;
+  --pf-accent: var(--pf-docs);
+  --pf-page-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 8px 24px rgba(16, 24, 40, 0.08);
+}
+
+[data-theme="dark"] {
+  --pf-bg-app: #0f1115;
+  --pf-surface: #16191f;
+  --pf-surface-2: #1c2027;
+  --pf-border: #2a2f37;
+  --pf-border-strong: #363c46;
+  --pf-text: #e6e8eb;
+  --pf-text-2: #9aa3ae;
+  --pf-text-3: #6b7480;
+  --pf-canvas: #0b0d10;
+  --pf-docs: #6f8cff;
+  --pf-pdf: #ff6b6b;
+  --pf-sheets: #3fbf84;
+  --pf-slides: #ff9a52;
+  --pf-page-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+[data-module="docs"] {
+  --pf-accent: var(--pf-docs);
+}
+[data-module="pdf"] {
+  --pf-accent: var(--pf-pdf);
+}
+[data-module="sheets"] {
+  --pf-accent: var(--pf-sheets);
+}
+[data-module="slides"] {
+  --pf-accent: var(--pf-slides);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: var(--pf-bg-app);
+    color: var(--pf-text);
+    font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+}
+
+/* Word document editor typography & table styles */
+.pf-doc-editor {
+  outline: none;
+  color: #0f172a;
+  font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+  font-size: 11pt;
+  line-height: 1.5;
+  min-height: 820px;
+}
+
+.pf-doc-editor p {
+  margin: 0 0 0.65em 0;
+}
+
+.pf-doc-editor h1 {
+  font-size: 2em;
+  font-weight: 700;
+  margin: 0.75em 0 0.4em;
+  color: #0f172a;
+}
+
+.pf-doc-editor h2 {
+  font-size: 1.5em;
+  font-weight: 700;
+  margin: 0.7em 0 0.35em;
+  color: #1e293b;
+}
+
+.pf-doc-editor h3 {
+  font-size: 1.2em;
+  font-weight: 600;
+  margin: 0.6em 0 0.3em;
+  color: #334155;
+}
+
+.pf-doc-editor h4 {
+  font-size: 1.08em;
+  font-weight: 600;
+  margin: 0.55em 0 0.25em;
+  color: #334155;
+}
+
+.pf-doc-editor h5 {
+  font-size: 1.15em;
+  font-weight: 500;
+  font-style: italic;
+  margin: 0.25em 0 0.55em;
+  color: #475569;
+}
+
+.pf-doc-editor ul {
+  list-style-type: disc;
+  padding-left: 1.6em;
+  margin: 0.4em 0 0.7em;
+}
+
+.pf-doc-editor ol {
+  list-style-type: decimal;
+  padding-left: 1.6em;
+  margin: 0.4em 0 0.7em;
+}
+
+.pf-doc-editor blockquote {
+  border-left: 3px solid #94a3b8;
+  padding-left: 1em;
+  margin: 0.8em 0;
+  color: #475569;
+  font-style: italic;
+}
+
+.pf-doc-editor pre {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0.75em 1em;
+  font-family: 'Consolas', monospace;
+  font-size: 0.92em;
+  overflow-x: auto;
+  margin: 0.8em 0;
+}
+
+.pf-doc-editor a {
+  color: #1d4ed8;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.pf-doc-editor mark {
+  background-color: #fef08a;
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.pf-doc-editor .pf-search-hit {
+  background-color: #fde68a;
+  color: #0f172a;
+  border-radius: 2px;
+}
+
+.pf-doc-editor .pf-search-hit.is-current {
+  background-color: #f59e0b;
+  color: #ffffff;
+  border-radius: 2px;
+}
+
+/* Textul comentat: discret pe ecran, deloc pe hârtie. */
+.pf-doc-editor .pf-comment {
+  background: var(--pf-comment, rgba(250, 204, 21, 0.28));
+  --pf-comment-active: rgba(245, 158, 11, 0.55);
+}
+
+/* Cu panoul de comentarii deschis, o foaie mai lată decât locul rămas nu-și pierde marginea stângă. */
+.pf-doc-row > .print-canvas {
+  justify-content: safe center;
+}
+
+.pf-doc-editor hr {
+  border: none;
+  border-top: 1px solid #cbd5e1;
+  margin: 1.2em 0;
+}
+
+.pf-doc-editor .pf-manual-break {
+  position: relative;
+  height: 18px;
+  margin: 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.pf-doc-editor .pf-manual-break::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px dashed #94a3b8;
+}
+
+.pf-doc-editor .pf-manual-break::after {
+  content: 'Pagină nouă';
+  position: relative;
+  padding: 0 8px;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 10px;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.pf-doc-editor img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.pf-img-wrap-inline {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0.25em 0;
+}
+
+.pf-img-wrap-center {
+  display: block;
+  clear: both;
+  margin: 0.75em 0;
+}
+
+.pf-doc-editor p:not([style*="text-align"]) > .pf-img-wrap-center {
+  text-align: center;
+}
+
+.pf-img-wrap-left {
+  float: left;
+  margin: 0.3em 1.1em 0.6em 0;
+}
+
+.pf-img-wrap-right {
+  float: right;
+  margin: 0.3em 0 0.6em 1.1em;
+}
+
+.pf-doc-editor::after {
+  content: '';
+  display: table;
+  clear: both;
+}
+
+.pf-doc-editor table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.9em 0;
+  table-layout: fixed;
+}
+
+.pf-doc-editor th,
+.pf-doc-editor td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 10px;
+  vertical-align: top;
+  min-width: 60px;
+}
+
+.pf-doc-editor th {
+  background-color: #f1f5f9;
+  font-weight: 600;
+  text-align: left;
+}
+
+.pf-doc-editor .selectedCell::after {
+  background: rgba(59, 130, 246, 0.14);
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pf-doc-editor td,
+.pf-doc-editor th {
+  position: relative;
+}
+
+.pf-doc-editor p.is-editor-empty:first-child::before {
+  color: #94a3b8;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.pf-slide-tiptap .is-editor-empty[data-placeholder]:not([data-placeholder='']) {
+  position: relative;
+}
+
+.pf-slide-tiptap .is-editor-empty[data-placeholder]:not([data-placeholder=''])::before {
+  color: #94a3b8;
+  content: attr(data-placeholder);
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.pf-slide-tiptap li:has(> .is-editor-empty[data-placeholder]:not([data-placeholder='']))::marker {
+  color: #94a3b8;
+}
+
+/* Textul stă deasupra formei desenate din fișier. */
+.pf-art + * {
+  position: relative;
+}
+
+.pf-slide-tiptap ul,
+.pf-slide-html ul {
+  list-style-type: disc;
+  padding-left: var(--pf-bullet-indent, 1.2em);
+  margin: 0;
+}
+
+.pf-slide-tiptap ol,
+.pf-slide-html ol {
+  list-style-type: decimal;
+  padding-left: var(--pf-bullet-indent, 1.2em);
+  margin: 0;
+}
+
+/* Spațiile de la începutul rândului se văd, ca în editor și în PowerPoint. */
+.pf-slide-html {
+  white-space: break-spaces;
+}
+
+/* Un paragraf gol dintr-o casetă importată ocupă tot un rând. */
+/* `wrap="none"`: rândurile nu se rup; cel mai lat decât caseta iese după alinierea lui. */
+.pf-nowrap .pf-slide-tiptap,
+.pf-nowrap .pf-slide-html {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: pre;
+  word-wrap: normal;
+}
+.pf-nowrap :is(.pf-slide-tiptap, .pf-slide-html) > * {
+  flex: none;
+}
+.pf-nowrap :is(.pf-slide-tiptap, .pf-slide-html) > [style*='text-align: center'] {
+  align-self: center;
+}
+.pf-nowrap :is(.pf-slide-tiptap, .pf-slide-html) > [style*='text-align: right'] {
+  align-self: flex-end;
+}
+/* `anchorCtr`: blocul întreg stă centrat în casetă, rândurile își păstrează alinierea. */
+.pf-nowrap.pf-anchor-ctr .pf-slide-tiptap,
+.pf-nowrap.pf-anchor-ctr .pf-slide-html {
+  position: relative;
+  left: 50%;
+  width: max-content;
+  transform: translateX(-50%);
+  align-items: stretch;
+}
+.pf-nowrap.pf-anchor-ctr :is(.pf-slide-tiptap, .pf-slide-html) > * {
+  align-self: stretch;
+}
+
+.pf-slide-html p:empty::before,
+.pf-slide-html h2:empty::before {
+  content: '\200b';
+}
+
+/* Document .docx străin: aspectul din fișier, prin variabilele puse pe foaie (docStyleCssVars). */
+.pf-docx-style .pf-doc-editor {
+  font-family: var(--pf-doc-font);
+  font-size: var(--pf-doc-size);
+  color: var(--pf-doc-color);
+  font-weight: var(--pf-doc-weight);
+  font-style: var(--pf-doc-style);
+  line-height: var(--pf-doc-line);
+  --pf-line-factor: var(--pf-doc-factor);
+}
+
+.pf-docx-style .pf-doc-editor p {
+  margin: var(--pf-doc-before) 0 var(--pf-doc-after);
+  line-height: var(--pf-doc-line);
+  --pf-lm: var(--pf-doc-lm);
+  --pf-exact: var(--pf-doc-exact);
+  --pf-min: var(--pf-doc-min);
+}
+
+.pf-docx-style .pf-doc-editor h1 {
+  font-family: var(--pf-h1-font);
+  font-size: var(--pf-h1-size);
+  color: var(--pf-h1-color);
+  font-weight: var(--pf-h1-weight);
+  font-style: var(--pf-h1-style);
+  line-height: var(--pf-h1-line);
+  margin: var(--pf-h1-before) 0 var(--pf-h1-after);
+  --pf-line-factor: var(--pf-h1-factor);
+  --pf-lm: var(--pf-h1-lm);
+  --pf-exact: var(--pf-h1-exact);
+  --pf-min: var(--pf-h1-min);
+}
+
+.pf-docx-style .pf-doc-editor h2 {
+  font-family: var(--pf-h2-font);
+  font-size: var(--pf-h2-size);
+  color: var(--pf-h2-color);
+  font-weight: var(--pf-h2-weight);
+  font-style: var(--pf-h2-style);
+  line-height: var(--pf-h2-line);
+  margin: var(--pf-h2-before) 0 var(--pf-h2-after);
+  --pf-line-factor: var(--pf-h2-factor);
+  --pf-lm: var(--pf-h2-lm);
+  --pf-exact: var(--pf-h2-exact);
+  --pf-min: var(--pf-h2-min);
+}
+
+.pf-docx-style .pf-doc-editor h3 {
+  font-family: var(--pf-h3-font);
+  font-size: var(--pf-h3-size);
+  color: var(--pf-h3-color);
+  font-weight: var(--pf-h3-weight);
+  font-style: var(--pf-h3-style);
+  line-height: var(--pf-h3-line);
+  margin: var(--pf-h3-before) 0 var(--pf-h3-after);
+  --pf-line-factor: var(--pf-h3-factor);
+  --pf-lm: var(--pf-h3-lm);
+  --pf-exact: var(--pf-h3-exact);
+  --pf-min: var(--pf-h3-min);
+}
+
+.pf-docx-style .pf-doc-editor h4 {
+  font-family: var(--pf-h4-font);
+  font-size: var(--pf-h4-size);
+  color: var(--pf-h4-color);
+  font-weight: var(--pf-h4-weight);
+  font-style: var(--pf-h4-style);
+  line-height: var(--pf-h4-line);
+  margin: var(--pf-h4-before) 0 var(--pf-h4-after);
+  --pf-line-factor: var(--pf-h4-factor);
+  --pf-lm: var(--pf-h4-lm);
+  --pf-exact: var(--pf-h4-exact);
+  --pf-min: var(--pf-h4-min);
+}
+
+.pf-docx-style .pf-doc-editor h5 {
+  font-family: var(--pf-h5-font);
+  font-size: var(--pf-h5-size);
+  color: var(--pf-h5-color);
+  font-weight: var(--pf-h5-weight);
+  font-style: var(--pf-h5-style);
+  line-height: var(--pf-h5-line);
+  margin: var(--pf-h5-before) 0 var(--pf-h5-after);
+  --pf-line-factor: var(--pf-h5-factor);
+  --pf-lm: var(--pf-h5-lm);
+  --pf-exact: var(--pf-h5-exact);
+  --pf-min: var(--pf-h5-min);
+}
+
+/* Listele Word: textul la 36 pt pe nivel, fără spațiu în plus în jurul listei. */
+.pf-docx-style .pf-doc-editor ul,
+.pf-docx-style .pf-doc-editor ol {
+  margin: 0;
+  padding-left: 36pt;
+}
+
+.pf-docx-style .pf-doc-editor blockquote {
+  margin: 0;
+}
+
+/* Marginile implicite ale celulelor din Word: 0 sus și jos, 5,4 pt în lateral. */
+.pf-docx-style .pf-doc-editor table {
+  margin: 0;
+}
+
+.pf-docx-style .pf-doc-editor th,
+.pf-docx-style .pf-doc-editor td {
+  padding: 0 5.4pt;
+}
+
+.pf-docx-style .pf-doc-editor .pf-img-wrap-inline {
+  margin: 0;
+}
+
+/* O secvență cu alt font își are propriul rând; rândul ia maximul, ca în Word. */
+.pf-docx-style .pf-doc-editor span[style*='--pf-f'] {
+  line-height: var(--pf-exact, max(var(--pf-min, 0pt), calc(var(--pf-lm, 1) * var(--pf-f) * 1em)));
+}
+
+/* Listele din fișier: semnul la `left + first`, textul la `left` (DocxLayoutExtension). */
+.pf-doc-editor .pf-wl-list {
+  list-style: none;
+  padding-left: 0 !important;
+  margin: 0;
+}
+
+.pf-doc-editor li.pf-wl-item {
+  list-style: none;
+}
+
+.pf-doc-editor p.pf-wl::before {
+  content: attr(data-pf-marker);
+  display: inline-block;
+  min-width: var(--pf-wl-tab);
+  white-space: pre;
+  text-indent: 0;
+  line-height: 1;
+  font-family: var(--pf-wl-font, inherit);
+  font-size: var(--pf-wl-size, inherit);
+  color: var(--pf-wl-color, inherit);
+  font-weight: var(--pf-wl-weight, inherit);
+  font-style: var(--pf-wl-style, inherit);
+}
+
+/* Tabelele din fișier: chenarele, umplerea și marginile sunt ale celulelor. */
+.pf-doc-editor .pf-wt table {
+  margin-left: var(--pf-tbl-ml);
+  width: var(--pf-tbl-w);
+}
+
+.pf-doc-editor .pf-wt-center table {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.pf-doc-editor .pf-wt-right table {
+  margin-left: auto;
+  margin-right: 0;
+}
+
+.pf-doc-editor td[data-pf-cell],
+.pf-doc-editor th[data-pf-cell] {
+  min-width: 0;
+  font-weight: inherit;
+  text-align: inherit;
+}
+
+.pf-doc-editor th[data-pf-cell] {
+  background-color: transparent;
+}
+
+/* „Fără spațiu între paragrafele de același stil”. */
+.pf-doc-editor p[data-pf-para*='"contextual":true']:has(+ p[data-pf-para*='"contextual":true']),
+.pf-doc-editor li:has(+ li > p[data-pf-para*='"contextual":true']) > p[data-pf-para*='"contextual":true'] {
+  margin-bottom: 0 !important;
+}
+
+.pf-doc-editor p[data-pf-para*='"contextual":true'] + p[data-pf-para*='"contextual":true'],
+.pf-doc-editor li + li > p[data-pf-para*='"contextual":true'] {
+  margin-top: 0 !important;
+}
+
+/* Page-by-page visual sheet breaks */
+.pf-page-break-widget {
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+.pf-page-footer-band {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 18px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.pf-page-footer-text {
+  font-size: 11px;
+  color: #64748b;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+.pf-page-gap {
+  background: #cbd5e1;
+  box-shadow:
+    inset 0 4px 6px -4px rgba(15, 23, 42, 0.22),
+    inset 0 -4px 6px -4px rgba(15, 23, 42, 0.16);
+}
+
+.dark-canvas .pf-page-gap {
+  background: #020617;
+  box-shadow:
+    inset 0 4px 8px -4px rgba(0, 0, 0, 0.65),
+    inset 0 -4px 8px -4px rgba(0, 0, 0, 0.55);
+}
+
+.pf-page-header-band {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-top: 18px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border-top: 1px solid #cbd5e1;
+}
+
+.pf-page-header-text {
+  font-size: 11px;
+  color: #64748b;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+.pf-oversized-notice {
+  font-size: 11px;
+  font-style: italic;
+  color: #64748b;
+  text-align: right;
+  padding: 2px 0 6px;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Print / Export PDF: hide UI chrome, print only the document sheet (@page injected dynamically by WordEditor) */
+@media print {
+  html,
+  body,
+  #root,
+  [data-module='docs'],
+  [data-module='slides'] {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    display: block !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .pf-doc-row {
+    display: block !important;
+  }
+
+  .pf-doc-editor .pf-comment {
+    background: transparent !important;
+  }
+
+  .pf-page-filler,
+  .pf-page-footer-band,
+  .pf-page-gap,
+  .pf-page-header-band,
+  .pf-page-first-header,
+  .pf-page-last-footer,
+  .pf-page-break-widget,
+  .pf-oversized-notice {
+    display: none !important;
+  }
+
+  .pf-doc-editor .pf-manual-break {
+    break-after: page;
+    page-break-after: always;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
+  }
+
+  .pf-doc-editor .pf-manual-break::before,
+  .pf-doc-editor .pf-manual-break::after {
+    display: none !important;
+  }
+
+  .pf-doc-editor .pf-search-hit,
+  .pf-doc-editor .pf-search-hit.is-current {
+    background-color: transparent !important;
+    color: inherit !important;
+  }
+
+  .print-canvas {
+    display: block !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  .print-page {
+    display: block !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    transform: none !important;
+    zoom: 1 !important;
+  }
+
+  .pf-doc-editor {
+    min-height: 0 !important;
+  }
+
+  .pf-doc-editor p.is-editor-empty::before {
+    content: none !important;
+  }
+
+  /* Ce trece de marginea hârtiei se taie, ca în Word; altfel Chromium micșorează tot documentul. */
+  .print-page .pf-doc-editor {
+    overflow-x: clip;
+  }
+
+  .pf-doc-editor pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .pf-doc-editor table {
+    width: 100% !important;
+    max-width: 100% !important;
+    break-inside: auto;
+  }
+
+  .pf-doc-editor .pf-wt table {
+    width: var(--pf-tbl-w) !important;
+    max-width: none !important;
+  }
+
+  .pf-doc-editor thead,
+  .pf-doc-editor tr.pf-row-header:first-child {
+    display: table-header-group;
+  }
+
+  .pf-docx-style .pf-doc-editor tr.pf-row-whole {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* În Word rândurile de tabel se pot rupe între pagini. */
+  .pf-docx-style .pf-doc-editor tr {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  .pf-doc-editor tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .pf-doc-editor [data-pf-flow~='page'] {
+    break-before: page;
+  }
+
+  .pf-doc-editor [data-pf-flow~='next'] {
+    break-after: avoid;
+  }
+
+  .pf-doc-editor [data-pf-flow~='lines'] {
+    break-inside: avoid;
+  }
+
+  .pf-doc-editor h1,
+  .pf-doc-editor h2,
+  .pf-doc-editor h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .pf-doc-editor p,
+  .pf-doc-editor li,
+  .pf-doc-editor blockquote {
+    orphans: 2;
+    widows: 2;
+  }
+}
+
+@keyframes pf-slide-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pf-slide-push {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes pf-slide-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes pf-slide-cover {
+  from {
+    transform: translateX(100%);
+    opacity: 0.92;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.pf-slide-anim-fade {
+  animation: pf-slide-fade var(--pf-tr-dur, 500ms) ease-out both;
+}
+
+.pf-slide-anim-push {
+  animation: pf-slide-push var(--pf-tr-dur, 500ms) ease-out both;
+}
+
+.pf-slide-anim-wipe {
+  animation: pf-slide-wipe var(--pf-tr-dur, 700ms) ease-out both;
+}
+
+.pf-slide-anim-cover {
+  animation: pf-slide-cover var(--pf-tr-dur, 700ms) ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-slide-anim-fade,
+  .pf-slide-anim-push,
+  .pf-slide-anim-wipe,
+  .pf-slide-anim-cover {
+    animation: none !important;
+  }
+}
+
+/* Miniatura unui șablon de document: o pagină A4, cu aceleași mărimi ca editorul. */
+.pf-tpl-page {
+  padding: 96px;
+  color: #0f172a;
+  font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+  font-size: 11pt;
+  line-height: 1.5;
+}
+.pf-tpl-page p { margin: 0 0 0.65em; }
+.pf-tpl-page h1 { font-size: 2em; font-weight: 700; margin: 0.75em 0 0.4em; }
+.pf-tpl-page h2 { font-size: 1.5em; font-weight: 700; margin: 0.7em 0 0.35em; color: #1e293b; }
+.pf-tpl-page ul { list-style: disc; padding-left: 1.6em; margin: 0.4em 0 0.7em; }
+.pf-tpl-page ol { list-style: decimal; padding-left: 1.6em; margin: 0.4em 0 0.7em; }
+.pf-tpl-page hr { margin: 1em 0; border-color: #cbd5e1; }
+.pf-tpl-page table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0.9em 0; }
+.pf-tpl-page :is(td, th) { border: 1px solid #cbd5e1; padding: 6px 10px; vertical-align: top; text-align: left; }
+.pf-tpl-page th { background: #f1f5f9; }
+.pf-tpl-page :is(td, th) p { margin: 0; }
+
+/* Buline din fișierul .pptx: caracterul, fontul, culoarea, mărimea și retragerile nivelului. */
+:is(.pf-slide-tiptap, .pf-slide-html) :is(ul, ol):has(> li[style*='--pf-bu-mar']) {
+  padding-left: 0;
+}
+:is(.pf-slide-tiptap, .pf-slide-html) li[data-bu] {
+  list-style: none;
+}
+:is(.pf-slide-tiptap, .pf-slide-html) li[data-bu] > p {
+  text-indent: -1.2em;
+  /* Spațiul de la capătul rândului atârnă afară, ca în PowerPoint, nu rupe cuvântul dinainte. */
+  white-space: pre-wrap;
+}
+:is(.pf-slide-tiptap, .pf-slide-html) li[style*='--pf-bu-mar'] > p {
+  padding-left: var(--pf-bu-mar);
+  text-indent: var(--pf-bu-ind);
+}
+:is(.pf-slide-tiptap, .pf-slide-html) li[data-bu] > p:first-of-type::before {
+  content: var(--pf-bu);
+  display: inline-block;
+  min-width: var(--pf-bu-hang, 1.2em);
+  text-indent: 0;
+  white-space: pre;
+  line-height: 0;
+  font-family: var(--pf-bu-font, inherit);
+  font-size: var(--pf-bu-size, 1em);
+  font-weight: normal;
+  font-style: normal;
+  color: var(--pf-bu-color, currentColor);
+  background: var(--pf-bu-img, none) left center / 0.7em no-repeat;
+}

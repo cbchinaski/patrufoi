@@ -1,0 +1,26 @@
+{
+  "id": "scrisoare",
+  "title": "Scrisoare",
+  "description": "Format clasic cu localitate, dată, formulă de adresare și semnătură.",
+  "suggestedFileName": "Scrisoare.docx",
+  "fields": [
+    { "key": "localitate", "label": "Localitate și dată", "placeholder": "ex. București, 26 noiembrie 2026", "defaultValue": "Localitate, data", "blank": "Localitate, data: ……………………" },
+    { "key": "destinatar", "label": "Către / Formulă de adresare", "placeholder": "ex. Stimată doamnă dirigintă,", "defaultValue": "Stimate / Dragă ...,", "blank": "Către: ……………………" },
+    { "key": "nume", "label": "Numele tău (semnătură)", "placeholder": "ex. Popescu Andrei", "defaultValue": "Nume Prenume", "blank": "……………………" }
+  ],
+  "doc": {
+    "type": "doc",
+    "content": [
+      { "type": "paragraph", "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "Expeditor: " }, { "type": "text", "text": "{{nume}}" }] },
+      { "type": "paragraph", "attrs": { "textAlign": "right" }, "content": [{ "type": "text", "text": "{{localitate}}" }] },
+      { "type": "paragraph" },
+      { "type": "paragraph", "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "{{destinatar}}" }] },
+      { "type": "paragraph" },
+      { "type": "paragraph", "content": [{ "type": "text", "text": "Scrie aici primul paragraf al scrisorii, motivul pentru care scrii și mesajul principal." }] },
+      { "type": "paragraph", "content": [{ "type": "text", "text": "Adaugă detaliile necesare în al doilea paragraf." }] },
+      { "type": "paragraph" },
+      { "type": "paragraph", "content": [{ "type": "text", "text": "Cu respect / Cu drag," }] },
+      { "type": "paragraph", "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "{{nume}}" }] }
+    ]
+  }
+}

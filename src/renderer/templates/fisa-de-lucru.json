@@ -1,0 +1,33 @@
+{
+  "id": "fisa-de-lucru",
+  "title": "Fișă de lucru",
+  "description": "Antet cu școală, clasă, elev și secțiuni de exerciții gata de completat.",
+  "suggestedFileName": "Fisa-de-lucru.docx",
+  "fields": [
+    { "key": "scoala", "label": "Școala", "placeholder": "ex. Școala Gimnazială Nr. 5", "defaultValue": "Școala", "blank": "Școala: ……………………" },
+    { "key": "materie", "label": "Disciplina", "placeholder": "ex. Limba română / Matematică", "defaultValue": "Disciplina", "blank": "……………………" },
+    { "key": "titlu", "label": "Titlul fișei", "placeholder": "ex. Exerciții de recapitulare", "defaultValue": "Fișă de lucru", "blank": "Fișă de lucru: ……………………" },
+    { "key": "nume", "label": "Nume elev", "placeholder": "ex. Popescu Andrei", "defaultValue": "Nume Prenume", "blank": "……………………" },
+    { "key": "clasa", "label": "Clasa", "placeholder": "ex. a VI-a A", "defaultValue": "Clasa", "blank": "……………………" },
+    { "key": "profesor", "label": "Profesor", "placeholder": "ex. Prof. Marinescu Ana", "defaultValue": "Prof. Nume Prenume", "blank": "……………………" }
+  ],
+  "doc": {
+    "type": "doc",
+    "content": [
+      { "type": "paragraph", "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "{{scoala}}" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "Disciplina: " }, { "type": "text", "text": "{{materie}}" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "Elev: " }, { "type": "text", "text": "{{nume}}" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "Clasa: " }, { "type": "text", "text": "{{clasa}}" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "Profesor: " }, { "type": "text", "text": "{{profesor}}" }] },
+      { "type": "horizontalRule" },
+      { "type": "heading", "attrs": { "level": 1, "textAlign": "center" }, "content": [{ "type": "text", "text": "{{titlu}}" }] },
+      { "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "Exercițiul 1" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "text": "Enunțul cerinței..." }] },
+      { "type": "paragraph", "content": [{ "type": "text", "marks": [{ "type": "italic" }], "text": "Rezolvare: " }] },
+      { "type": "paragraph" },
+      { "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "Exercițiul 2" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "text": "Enunțul cerinței..." }] },
+      { "type": "paragraph", "content": [{ "type": "text", "marks": [{ "type": "italic" }], "text": "Rezolvare: " }] }
+    ]
+  }
+}

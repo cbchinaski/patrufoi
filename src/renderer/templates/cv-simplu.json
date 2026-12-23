@@ -1,0 +1,43 @@
+{
+  "id": "cv-simplu",
+  "title": "CV simplu",
+  "description": "CV curat pe o pagină: date de contact, educație, activități și competențe.",
+  "suggestedFileName": "CV.docx",
+  "fields": [
+    { "key": "nume", "label": "Nume complet", "placeholder": "ex. Popescu Andrei", "defaultValue": "Nume Prenume", "blank": "Numele: ……………………" },
+    { "key": "contact", "label": "Telefon / E-mail / Oraș", "placeholder": "ex. 07xx xxx xxx · email@exemplu.ro · București", "defaultValue": "Telefon · E-mail · Oraș", "blank": "Telefon: …………………… · E-mail: …………………… · Oraș: ……………………" },
+    { "key": "scoala", "label": "Școală / Liceu / Facultate", "placeholder": "ex. Liceul Teoretic...", "defaultValue": "Unitatea de învățământ", "blank": "Școala sau facultatea: ……………………" }
+  ],
+  "doc": {
+    "type": "doc",
+    "content": [
+      { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "{{nume}}" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "text": "{{contact}}" }] },
+      { "type": "horizontalRule" },
+      { "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "Despre mine" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "text": "Descrie în 2–3 propoziții ce te pasionează și ce obiectiv ai." }] },
+      { "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "Educație" }] },
+      {
+        "type": "bulletList",
+        "content": [
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "{{scoala}}" }, { "type": "text", "text": " (perioada)" }] }] }
+        ]
+      },
+      { "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "Experiență și activități" }] },
+      {
+        "type": "bulletList",
+        "content": [
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Voluntariat, proiecte școlare, concursuri sau loc de muncă" }] }] }
+        ]
+      },
+      { "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "Competențe și limbi străine" }] },
+      {
+        "type": "bulletList",
+        "content": [
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Limbi străine: Română (nativ), Engleză (nivel)" }] }] },
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Competențe digitale și alte abilități" }] }] }
+        ]
+      }
+    ]
+  }
+}

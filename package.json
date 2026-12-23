@@ -1,0 +1,179 @@
+{
+  "name": "patrufoi",
+  "version": "1.0.0",
+  "author": "Claudiu Banu",
+  "private": true,
+  "license": "MIT",
+  "description": "PatruFoi — suită Office desktop 100% locală (documente, PDF, prezentări, foi de calcul), fără AI și fără telemetrie.",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "build:electron": "node scripts/build-electron.mjs",
+    "build:renderer": "vite build && node scripts/copy-pdfjs-assets.mjs",
+    "build:native": "node scripts/build-native.mjs",
+    "build": "npm run build:electron && npm run build:renderer",
+    "notices": "node scripts/generate-third-party-notices.mjs",
+    "typecheck": "tsc --noEmit",
+    "dev": "npm run build:electron && concurrently -k \"vite\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "start": "npm run build && electron .",
+    "test:smoke": "npm run test:native && npm run build && playwright test",
+    "test:unit": "vitest run --root . tests/unit",
+    "test:native": "cargo test --manifest-path native/patrufoi-core/Cargo.toml",
+    "dist:win:x64": "npm run build && npm run notices && npm run build:native && electron-builder --win --x64 && node scripts/add-portable-marker.mjs",
+    "dist:win:ia32": "npm run build && npm run notices && npm run build:native && electron-builder --win --ia32 && node scripts/add-portable-marker.mjs",
+    "dist:win": "npm run build && npm run notices && npm run build:native && electron-builder --win --x64 && electron-builder --win --ia32 && node scripts/add-portable-marker.mjs && node scripts/check-arch.mjs",
+    "dist:store": "npm run build && npm run notices && npm run build:native && electron-builder --win --x64 --config electron-builder.store.cjs && electron-builder --win --ia32 --config electron-builder.store.cjs"
+  },
+  "dependencies": {
+    "docx": "^9.5.0",
+    "jszip": "^3.10.2",
+    "mammoth": "^1.9.0",
+    "markdown-it": "^15.0.3",
+    "pptxgenjs": "^4.0.1",
+    "turndown": "^7.2.5",
+    "turndown-plugin-gfm": "^1.0.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/vite": "^4.0.0",
+    "@tiptap/extension-character-count": "^2.11.5",
+    "@tiptap/extension-color": "^2.11.5",
+    "@tiptap/extension-font-family": "^2.11.5",
+    "@tiptap/extension-highlight": "^2.11.5",
+    "@tiptap/extension-image": "^2.11.5",
+    "@tiptap/extension-link": "^2.11.5",
+    "@tiptap/extension-placeholder": "^2.11.5",
+    "@tiptap/extension-subscript": "^2.11.5",
+    "@tiptap/extension-superscript": "^2.11.5",
+    "@tiptap/extension-table": "^2.11.5",
+    "@tiptap/extension-table-cell": "^2.11.5",
+    "@tiptap/extension-table-header": "^2.11.5",
+    "@tiptap/extension-table-row": "^2.11.5",
+    "@tiptap/extension-text-align": "^2.11.5",
+    "@tiptap/extension-text-style": "^2.11.5",
+    "@tiptap/extension-underline": "^2.11.5",
+    "@tiptap/pm": "^2.11.5",
+    "@tiptap/react": "^2.11.5",
+    "@tiptap/starter-kit": "^2.11.5",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/turndown": "^5.0.6",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "electron": "~43.8.13",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.25.0",
+    "lucide-react": "^0.475.0",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vitest": "^5.1.2",
+    "wait-on": "^8.0.2"
+  },
+  "build": {
+    "appId": "io.github.cbchinaski.patrufoi",
+    "productName": "PatruFoi",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "!dist/.bundled-packages.json",
+      "dist-electron/**/*",
+      "!dist-electron/.bundled-packages.json",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "native/patrufoi-core/dist/${arch}/",
+        "to": "native",
+        "filter": [
+          "patrufoi-core.exe"
+        ]
+      },
+      {
+        "from": "resources/dictionaries",
+        "to": "dictionaries"
+      },
+      {
+        "from": "THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
+      },
+      {
+        "from": "resources/licenses",
+        "to": "licenses"
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "docx",
+        "name": "PatruFoi.Scriitor",
+        "description": "Document PatruFoi Scriitor",
+        "icon": "build/modul-scriitor.ico"
+      },
+      {
+        "ext": "md",
+        "name": "PatruFoi.Markdown",
+        "description": "Document Markdown",
+        "icon": "build/modul-scriitor.ico"
+      },
+      {
+        "ext": "markdown",
+        "name": "PatruFoi.MarkdownFile",
+        "description": "Document Markdown",
+        "icon": "build/modul-scriitor.ico"
+      },
+      {
+        "ext": "pdf",
+        "name": "PatruFoi.PDF",
+        "description": "Document PDF",
+        "icon": "build/modul-pdf.ico"
+      },
+      {
+        "ext": "xlsx",
+        "name": "PatruFoi.Tabel",
+        "description": "Registru de calcul PatruFoi Tabel",
+        "icon": "build/modul-tabel.ico"
+      },
+      {
+        "ext": "csv",
+        "name": "PatruFoi.CSV",
+        "description": "Tabel CSV",
+        "icon": "build/modul-tabel.ico"
+      },
+      {
+        "ext": "pptx",
+        "name": "PatruFoi.Prezentari",
+        "description": "Prezentare PatruFoi",
+        "icon": "build/modul-prezentari.ico"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "artifactName": "PatruFoi-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "language": "1048",
+      "installerLanguages": [
+        "ro_RO"
+      ],
+      "displayLanguageSelector": false,
+      "warningsAsErrors": false,
+      "include": "build/installer.nsh",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "PatruFoi-${version}-${arch}-instalare.${ext}"
+    }
+  }
+}

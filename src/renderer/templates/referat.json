@@ -1,0 +1,44 @@
+{
+  "id": "referat",
+  "title": "Referat",
+  "description": "Pagină de titlu școlară + pagini structurate pentru conținut și bibliografie.",
+  "suggestedFileName": "Referat.docx",
+  "fields": [
+    { "key": "scoala", "label": "Școala / Liceul", "placeholder": "ex. Școala Gimnazială Nr. 1", "defaultValue": "Școala / Liceul", "blank": "Școala: ……………………" },
+    { "key": "materie", "label": "Materia", "placeholder": "ex. Istorie / Biologie", "defaultValue": "Disciplina", "blank": "……………………" },
+    { "key": "titlu", "label": "Titlul referatului", "placeholder": "ex. Rezervația Biosferei Delta Dunării", "defaultValue": "Titlul referatului", "blank": "Titlul temei: ……………………" },
+    { "key": "nume", "label": "Nume elev", "placeholder": "ex. Popescu Andrei", "defaultValue": "Nume Prenume", "blank": "……………………" },
+    { "key": "clasa", "label": "Clasa", "placeholder": "ex. a VII-a B", "defaultValue": "a VII-a", "blank": "……………………" },
+    { "key": "profesor", "label": "Profesor coordonator", "placeholder": "ex. Prof. Ionescu Maria", "defaultValue": "Prof. Nume Prenume", "blank": "……………………" }
+  ],
+  "doc": {
+    "type": "doc",
+    "content": [
+      { "type": "paragraph", "attrs": { "textAlign": "center" }, "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "{{scoala}}" }] },
+      { "type": "paragraph", "attrs": { "textAlign": "center" }, "content": [{ "type": "text", "text": "Disciplina: {{materie}}" }] },
+      { "type": "paragraph" },
+      { "type": "paragraph" },
+      { "type": "heading", "attrs": { "level": 1, "textAlign": "center" }, "content": [{ "type": "text", "text": "REFERAT" }] },
+      { "type": "heading", "attrs": { "level": 2, "textAlign": "center" }, "content": [{ "type": "text", "text": "{{titlu}}" }] },
+      { "type": "paragraph" },
+      { "type": "paragraph" },
+      { "type": "paragraph", "attrs": { "textAlign": "right" }, "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "Elev: " }, { "type": "text", "text": "{{nume}}" }] },
+      { "type": "paragraph", "attrs": { "textAlign": "right" }, "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "Clasa: " }, { "type": "text", "text": "{{clasa}}" }] },
+      { "type": "paragraph", "attrs": { "textAlign": "right" }, "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "Profesor coordonator: " }, { "type": "text", "text": "{{profesor}}" }] },
+      { "type": "pageBreak" },
+      { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "1. Introducere" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "text": "Prezintă pe scurt tema aleasă și motivul pentru care este importantă." }] },
+      { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "2. Dezvoltarea temei" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "text": "Scrie aici ideile principale, exemplele și explicațiile." }] },
+      { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "3. Concluzii" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "text": "Rezumă ce ai descoperit și care este concluzia principală." }] },
+      { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Bibliografie" }] },
+      {
+        "type": "bulletList",
+        "content": [
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Manualul școlar / autor, titlu, editură, an" }] }] }
+        ]
+      }
+    ]
+  }
+}

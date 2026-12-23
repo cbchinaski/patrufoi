@@ -1,0 +1,52 @@
+{
+  "id": "proiect",
+  "title": "Proiect",
+  "description": "Pagină de titlu, obiective, etape, rezultate și surse pentru proiecte.",
+  "suggestedFileName": "Proiect.docx",
+  "fields": [
+    { "key": "scoala", "label": "Școala / Liceul", "placeholder": "ex. Colegiul Național...", "defaultValue": "Școala / Liceul", "blank": "Școala: ……………………" },
+    { "key": "materie", "label": "Materia", "placeholder": "ex. Geografie / Informatică", "defaultValue": "Disciplina", "blank": "……………………" },
+    { "key": "titlu", "label": "Titlul proiectului", "placeholder": "ex. Energia regenerabilă în România", "defaultValue": "Titlul proiectului", "blank": "Titlul temei: ……………………" },
+    { "key": "nume", "label": "Elev / Echipă", "placeholder": "ex. Popescu Andrei, Ionescu Elena", "defaultValue": "Nume Prenume", "blank": "……………………" },
+    { "key": "clasa", "label": "Clasa", "placeholder": "ex. a VIII-a A", "defaultValue": "a VIII-a", "blank": "……………………" },
+    { "key": "profesor", "label": "Profesor îndrumător", "placeholder": "ex. Prof. Georgescu Dan", "defaultValue": "Prof. Nume Prenume", "blank": "……………………" }
+  ],
+  "doc": {
+    "type": "doc",
+    "content": [
+      { "type": "paragraph", "attrs": { "textAlign": "center" }, "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "{{scoala}}" }] },
+      { "type": "paragraph", "attrs": { "textAlign": "center" }, "content": [{ "type": "text", "text": "Disciplina: {{materie}}" }] },
+      { "type": "paragraph" },
+      { "type": "paragraph" },
+      { "type": "heading", "attrs": { "level": 1, "textAlign": "center" }, "content": [{ "type": "text", "text": "PROIECT" }] },
+      { "type": "heading", "attrs": { "level": 2, "textAlign": "center" }, "content": [{ "type": "text", "text": "{{titlu}}" }] },
+      { "type": "paragraph" },
+      { "type": "paragraph" },
+      { "type": "paragraph", "attrs": { "textAlign": "right" }, "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "Realizat de: " }, { "type": "text", "text": "{{nume}}" }] },
+      { "type": "paragraph", "attrs": { "textAlign": "right" }, "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "Clasa: " }, { "type": "text", "text": "{{clasa}}" }] },
+      { "type": "paragraph", "attrs": { "textAlign": "right" }, "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "Profesor îndrumător: " }, { "type": "text", "text": "{{profesor}}" }] },
+      { "type": "pageBreak" },
+      { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "1. Scopul și obiectivele proiectului" }] },
+      {
+        "type": "bulletList",
+        "content": [
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Obiectivul 1: …" }] }] },
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Obiectivul 2: …" }] }] }
+        ]
+      },
+      { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "2. Etapele de lucru" }] },
+      {
+        "type": "orderedList",
+        "content": [
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Documentare și strângere de date" }] }] },
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Analiză și redactare" }] }] },
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Prezentare și concluzii" }] }] }
+        ]
+      },
+      { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "3. Rezultate și observații" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "text": "Descrie aici rezultatele obținute (poți adăuga tabele și imagini cu legendă)." }] },
+      { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "4. Surse" }] },
+      { "type": "paragraph", "content": [{ "type": "text", "text": "Notează cărțile, articolele sau site-urile consultate." }] }
+    ]
+  }
+}

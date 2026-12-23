@@ -1,0 +1,62 @@
+@import "pdfjs-dist/web/pdf_viewer.css";
+
+.pf-pdf-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--pf-canvas);
+}
+
+.pf-pdf-viewport .pdfViewer {
+  padding: 20px 0 40px 0;
+}
+
+.pf-pdf-viewport .pdfViewer .page {
+  border: 1px solid var(--pf-border-strong);
+  margin: 0 auto 18px auto;
+  box-shadow: var(--pf-page-shadow);
+  background: #ffffff;
+}
+
+.pf-pdf-viewport[data-reading-filter="invert"] .pdfViewer .page canvas {
+  filter: invert(0.9) hue-rotate(180deg) contrast(0.96);
+}
+
+.pf-pdf-viewport .textLayer .highlight {
+  background-color: rgba(254, 240, 138, 0.55);
+  border-radius: 2px;
+}
+
+.pf-pdf-viewport .textLayer .highlight.selected {
+  background-color: rgba(224, 120, 47, 0.6);
+}
+
+/* pdf.js scales .annotationEditorLayer font-size (~100px * zoom), which combined with
+   Tailwind Preflight's inherited line-height: 1.5 and button { font: inherit } shifts
+   inline-block ::before icons far below the 28px toolbar buttons. */
+.pf-pdf-viewport .editToolbar,
+.pf-pdf-viewport .editToolbar button {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.pf-pdf-viewport .editToolbar .buttons button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Allow clicking existing annotations even in Selectare (cursor) mode */
+.pf-pdf-viewport .annotationEditorLayer.disabled .freeTextEditor,
+.pf-pdf-viewport .annotationEditorLayer.disabled .stampEditor,
+.pf-pdf-viewport .annotationEditorLayer.disabled .inkEditor,
+.pf-pdf-viewport .annotationEditorLayer.disabled .highlightEditor {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.pf-pdf-viewport .annotationEditorLayer .freeTextEditor:hover,
+.pf-pdf-viewport .annotationEditorLayer .stampEditor:hover,
+.pf-pdf-viewport .annotationEditorLayer .inkEditor:hover {
+  outline: 1px dashed rgba(53, 87, 212, 0.55);
+}

@@ -1,0 +1,4 @@
+# Fișierele reale anonimizate pentru testul Q5 nu se urcă în repo-ul public
+*.docx
+*.pdf
+!.gitignore
