@@ -6,7 +6,7 @@ export interface ModuleRegistryMeta {
 }
 
 export const MODULE_DEFINITIONS: Record<DocumentKind, ModuleRegistryMeta> = {
-  docs: { ext: ['docx', 'md', 'markdown'], filterName: 'Documente Word și Markdown' },
+  docs: { ext: ['docx', 'md', 'markdown', 'txt'], filterName: 'Documente Word, Markdown și text' },
   pdf: { ext: ['pdf'], filterName: 'Documente PDF' },
   slides: { ext: ['pptx'], filterName: 'Prezentări PowerPoint' },
   sheets: { ext: ['xlsx', 'csv'], filterName: 'Foi de calcul Excel' },

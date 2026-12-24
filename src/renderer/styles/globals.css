@@ -90,6 +90,19 @@
   margin: 0 0 0.65em 0;
 }
 
+/* Fișier .txt: rândurile stau unul sub altul, iar coloanele făcute din spații rămân aliniate. */
+.pf-plain-text .pf-doc-editor {
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 10.5pt;
+  line-height: 1.35;
+  tab-size: 8;
+}
+
+.pf-plain-text .pf-doc-editor p {
+  margin: 0;
+  white-space: break-spaces;
+}
+
 .pf-doc-editor h1 {
   font-size: 2em;
   font-weight: 700;

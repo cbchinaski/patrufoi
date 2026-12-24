@@ -72,7 +72,7 @@ let closePromptOpen = false;
 
 function extractFileArg(argv: string[]): string | null {
   for (const arg of argv.slice(1)) {
-    if (/\.(docx|doc|md|markdown|pdf|xlsx|xls|csv|pptx|ppt)$/i.test(arg) && !arg.startsWith('-')) {
+    if (/\.(docx|doc|md|markdown|txt|pdf|xlsx|xls|csv|pptx|ppt)$/i.test(arg) && !arg.startsWith('-')) {
       return arg;
     }
   }

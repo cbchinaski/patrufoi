@@ -60,7 +60,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
   const modules = [
     {
       name: MODULE_NAMES.docs.full,
-      desc: 'Documente .docx, export PDF, tipărire',
+      desc: 'Documente .docx, .md și .txt, export PDF, tipărire',
       icon: isDark ? iconDocsDark : iconDocsLight,
       ready: !isModuleComingSoon('docs'),
     },

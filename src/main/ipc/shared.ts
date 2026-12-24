@@ -11,6 +11,8 @@ import { decodeCsvBuffer, parseCsvToWorkbook } from '../csv-io';
 import { importDocxToHtml } from '../docx-io';
 import { keptDocxWarning, keptWarning, listFileLosses, lossWarning } from '../ooxml-losses';
 import { importMarkdownToHtml, isMarkdownPath } from '../md-io';
+import { importTextToHtml } from '../txt-io';
+import { isPlainTextPath } from '../../shared/plain-text';
 import { sniffPdf } from '../pdf-sniff';
 import { unreadableLosses, unreadableWarnings } from '../../shared/sheet-transport';
 import { importPptxToDeck } from '../pptx-io';
@@ -191,6 +193,11 @@ export async function openFileAtPath(filePath: string): Promise<DocxOpenResult> 
         markdownFrontmatter,
         warnings,
       };
+    }
+    if (isPlainTextPath(resolved)) {
+      const html = await importTextToHtml(resolved);
+      noteRecentFile(resolved, 'docs');
+      return { kind: 'docs', filePath: resolved, fileName: path.basename(resolved), html };
     }
     const opened = await openDocx(resolved);
     noteRecentFile(resolved, 'docs');

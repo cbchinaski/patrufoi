@@ -11247,3 +11247,120 @@ test('Salvarea reușește și când lista de fișiere recente nu se poate scrie'
     fs.rmSync(workDir, { recursive: true, force: true });
   }
 });
+
+test('Scriitor .txt: se deschide ca text simplu și se salvează octet cu octet, fără formatare', async () => {
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'patrufoi-txt-'));
+  const txtPath = path.join(workDir, 'note.txt');
+  const docxPath = path.join(workDir, 'note.docx');
+  const original = '<b>Listă</b> șțăîâ\r\n\r\n  două  spații\tși tab\r\nultimul\r\n';
+  fs.writeFileSync(txtPath, original, 'utf8');
+  const { app, page, tmpDir } = await launchApp([txtPath]);
+  try {
+
+    await app.evaluate(({ dialog }) => {
+      const g = globalThis as unknown as { pfAsked: number };
+      g.pfAsked = 0;
+      dialog.showMessageBox = (async () => {
+        g.pfAsked += 1;
+        return { response: 2, checkboxChecked: false };
+      }) as typeof dialog.showMessageBox;
+    });
+    const editor = page.locator('.ProseMirror');
+    await expect(editor).toContainText('<b>Listă</b> șțăîâ');
+    await expect(editor.locator('p')).toHaveCount(5);
+    await expect(page.getByTestId('pf-plain-text-hint')).toBeVisible();
+    await expect(page.locator('button[title="Aldin (Ctrl+B)"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Inserare', exact: true })).toHaveCount(0);
+
+    // Ce ar deveni listă, titlu sau text aldin într-un document Word rămâne text.
+    await editor.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Control+b');
+    await page.keyboard.type('- unu');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('# doi');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('1. trei');
+    await page.keyboard.press('Control+Enter');
+    await expect(editor.locator('ul, ol, h1, strong, br:not(.ProseMirror-trailingBreak)')).toHaveCount(0);
+    await page.keyboard.press('Control+s');
+    await expect(page.locator('footer')).toContainText(/Salvat la \d{2}:\d{2}/);
+    const edited = `${original}- unu\r\n# doi\r\n\t1. trei`;
+    expect(fs.readFileSync(txtPath, 'utf8')).toBe(edited);
+
+    // Lipirea aduce doar textul, iar anularea merge înapoi.
+    await app.evaluate(({ clipboard }) => clipboard.write({ text: 'x\r\ny', html: '<h1>x</h1><p><b>y</b></p>' }));
+    await page.keyboard.press('Control+v');
+    await expect(editor.locator('p')).toHaveCount(8);
+    await expect(editor.locator('h1, strong')).toHaveCount(0);
+    await page.keyboard.press('Control+z');
+    await expect(editor.locator('p')).toHaveCount(7);
+
+    // Copierea nu dublează rândurile.
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Control+c');
+    await expect
+      .poll(async () => (await app.evaluate(({ clipboard }) => clipboard.readText())).replace(/\r\n/g, '\n'))
+      .toBe(edited.replace(/\r\n/g, '\n'));
+
+    // „Salvează ca” Word: formatarea devine disponibilă, iar .txt-ul rămâne cum era.
+    await mockSaveDialog(app, [docxPath]);
+    await page.keyboard.press('Control+Shift+s');
+    await expect(page.locator('button[title="Aldin (Ctrl+B)"]')).toBeVisible();
+    expect(fs.existsSync(docxPath)).toBe(true);
+    expect(fs.readFileSync(txtPath, 'utf8')).toBe(edited);
+    const asked = await app.evaluate(() => (globalThis as unknown as { pfAsked: number }).pfAsked);
+    expect(asked).toBe(0);
+  } finally {
+    await closeApp(app, tmpDir);
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test('Scriitor .txt: „Deschide” trece de la Word la text și înapoi, iar copia de recuperare păstrează spațiile', async () => {
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'patrufoi-txt-open-'));
+  const txtPath = path.join(workDir, 'coloane.txt');
+  const mdPath = path.join(workDir, 'lista.md');
+  fs.writeFileSync(txtPath, 'a    b\n  c\n', 'utf8');
+  fs.writeFileSync(mdPath, '# Titlu\n\n- **unu**\n', 'utf8');
+  const { app, page, tmpDir } = await launchApp([mdPath]);
+  const openNext = (file: string) =>
+    app.evaluate(({ dialog }, next) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [next] })) as typeof dialog.showOpenDialog;
+    }, file);
+  try {
+    const editor = page.locator('.ProseMirror');
+    await expect(editor.locator('h1')).toHaveText('Titlu');
+    await openNext(txtPath);
+    await page.keyboard.press('Control+o');
+    await expect(editor.locator('p')).toHaveCount(3);
+    await expect(page.getByTestId('pf-plain-text-hint')).toBeVisible();
+    await editor.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('  d');
+
+    const autosaves = path.join(tmpDir, 'user-data');
+    await expect
+      .poll(
+        () =>
+          fs
+            .readdirSync(autosaves, { recursive: true, encoding: 'utf8' })
+            .filter((f) => /autosave/i.test(f) && f.endsWith('.json'))
+            .some((f) => fs.readFileSync(path.join(autosaves, f), 'utf8').includes('a    b')),
+        { timeout: 45_000 },
+      )
+      .toBe(true);
+    await page.keyboard.press('Control+s');
+    await expect(page.locator('footer')).toContainText(/Salvat la \d{2}:\d{2}/);
+    expect(fs.readFileSync(txtPath, 'utf8')).toBe('a    b\n  c\n  d');
+
+    await openNext(mdPath);
+    await page.keyboard.press('Control+o');
+    await expect(editor.locator('h1')).toHaveText('Titlu');
+    await expect(editor.locator('li strong')).toHaveText('unu');
+  } finally {
+    await closeApp(app, tmpDir);
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+});

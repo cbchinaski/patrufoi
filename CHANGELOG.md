@@ -1,5 +1,10 @@
 # Istoric modificări (Changelog)
 
+## [1.0.2] — 2026-12-24
+
+- Scriitor deschide și salvează fișiere text (`.txt`, până la 2 MB), fără formatare. Codarea și sfârșiturile de rând rămân cele din fișier; un text vechi Windows-1250 trece la UTF-8 doar dacă scrii o literă care nu există acolo, de exemplu „ș” cu virgulă.
+- Fișierele `.txt` rămân ale programului tău obișnuit; PatruFoi apare la „Deschide cu”.
+
 ## [1.0.1] — 2026-12-24
 
 Aceleași funcții ca în 1.0.0, cu bibliotecile și unealta de construire actualizate și o corectură în Scriitor.

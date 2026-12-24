@@ -5,7 +5,7 @@
 I work in QA, so I treated PatruFoi as a product under test from the first week. One question guided the work:
 **can a student trust this app with a file that matters?**
 
-The figures below come from project records and test runs from 24 November to 23 December 2026. Each one names the version
+The figures below come from project records and test runs from 24 November to 24 December 2026. Each one names the version
 it was measured on.
 
 ## The approach
@@ -21,11 +21,11 @@ it was measured on.
 
 ## 1. Automated tests
 
-| Layer | Tests | Result on 1.0.1 |
+| Layer | Tests | Result on 1.0.2 |
 |---|---:|---|
-| Unit (Vitest) | 837 | all passed |
+| Unit (Vitest) | 851 | all passed |
 | Rust engine | 115 | all passed |
-| End to end (Playwright) | 166 | 165 passed, 1 skipped |
+| End to end (Playwright) | 168 | 167 passed, 1 skipped |
 
 The end-to-end tests start the real Electron app with a fresh profile, click and type like a user, save files to disk and
 inspect the result. The skipped test needs real, anonymised school documents, which are not in the repository.

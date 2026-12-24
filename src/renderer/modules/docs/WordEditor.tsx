@@ -33,6 +33,13 @@ import { PaginationExtension, formatPageNumberLabel } from './PaginationExtensio
 import { IndentExtension } from './IndentExtension';
 import { ResizableImageExtension } from './ResizableImageExtension';
 import { FontSizeExtension } from './FontSizeExtension';
+import {
+  PlainTextExtension,
+  pastePlainText,
+  plainTextInput,
+  plainTextKeyDown,
+  setPlainTextMode,
+} from './PlainTextExtension';
 import { LineHeightExtension } from './LineHeightExtension';
 import { DocxSourceExtension } from './DocxSourceExtension';
 import { DocxParagraphExtension } from './DocxParagraphExtension';
@@ -49,6 +56,7 @@ import { computeInitialImageWidthPx } from './image-sizing';
 import { getMarginsPx, getMarginsTwips, getPagePx, getPageTwips, pageChoice } from '@shared/page-setup';
 import { MODULE_NAMES } from '@shared/app-info';
 import { suggestDocsFileName } from '@shared/file-names';
+import { isPlainTextPath } from '@shared/plain-text';
 import { useDocumentLifecycle } from '../../hooks/useDocumentLifecycle';
 import { useDocCounts } from './useDocCounts';
 import { useEditorRedraw } from './useEditorRedraw';
@@ -253,9 +261,9 @@ const AlignedTableCell = TableCell.extend({
   },
 });
 
-/** Spațiile de la început și cele repetate dintr-un .docx sunt text: nu se strâng la citire. */
+/** Spațiile de la început și cele repetate dintr-un .docx sau .txt sunt text: nu se strâng la citire. */
 const htmlParseOptions = (filePath: string | undefined) =>
-  /\.docx$/i.test(filePath ?? '') ? { preserveWhitespace: 'full' as const } : {};
+  /\.(docx|txt)$/i.test(filePath ?? '') ? { preserveWhitespace: 'full' as const } : {};
 
 export const WordEditor: React.FC<WordEditorProps> = ({
   initialFilePath,
@@ -384,6 +392,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
   const handleSaveRef = useRef<() => Promise<boolean>>(async () => false);
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
   const isMarkdownDocRef = useRef<boolean>(false);
+  const isPlainTextRef = useRef<boolean>(false);
   const pasteStrippedNoticeRef = useRef<boolean>(false);
   const isDark = theme === 'dark';
 
@@ -424,6 +433,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
       DocxSourceExtension,
       DocxLayoutExtension,
       CommentMark,
+      PlainTextExtension,
       Link.configure({ openOnClick: false }),
       CharacterCount,
       Placeholder.configure({ placeholder: 'Începe să scrii documentul…' }),
@@ -452,7 +462,10 @@ export const WordEditor: React.FC<WordEditorProps> = ({
         class: 'pf-doc-editor',
         spellcheck: 'true',
       },
-      handleKeyDown: (_view, event) => {
+      handleTextInput: (view, from, to, text) =>
+        isPlainTextRef.current && plainTextInput(view, from, to, text),
+      handleKeyDown: (view, event) => {
+        if (isPlainTextRef.current) return plainTextKeyDown(view, event);
         if (!isMarkdownDocRef.current) return false;
         if ((event.ctrlKey || event.metaKey) && !event.altKey) {
           const key = event.key.toLowerCase();
@@ -619,6 +632,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
     const load = editor.chain();
     if (loadedInto.current !== editor) load.setMeta('addToHistory', false);
     loadedInto.current = editor;
+    setPlainTextMode(editor, isPlainTextPath(initialFilePath));
     if (initialContent !== undefined) {
       load.setContent(initialContent, false).run();
       setIsDirty(Boolean(initialDirty));
@@ -657,8 +671,10 @@ export const WordEditor: React.FC<WordEditorProps> = ({
   ]);
 
   const isMarkdownDoc = Boolean(filePath && /\.(md|markdown)$/i.test(filePath));
-  const comments = useDocComments(editor, isMarkdownDoc ? undefined : commentsOf);
+  const isPlainText = isPlainTextPath(filePath);
+  const comments = useDocComments(editor, isMarkdownDoc || isPlainText ? undefined : commentsOf);
   isMarkdownDocRef.current = isMarkdownDoc;
+  isPlainTextRef.current = isPlainText;
 
   // Tot ce intră în fișier în afara textului; se compară la finalul scrierii.
   const saveExtrasKey = JSON.stringify([
@@ -774,7 +790,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
 
   const handleSave = useCallback(async (): Promise<boolean> => {
     if (!editor) return false;
-    if (isMarkdownDoc && filePath && !isDirty) {
+    if ((isMarkdownDoc || isPlainText) && filePath && !isDirty) {
       setStatusText(`Salvat la ${formatHourMinute()}`);
       return true;
     }
@@ -782,6 +798,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
     if (
       !originalRef.current &&
       filePath &&
+      !isPlainText &&
       (importedFromExternal || (!isMarkdownDoc && savedPathRef.current !== filePath))
     ) {
       const choice = await window.patrufoi.confirmOverwriteImported(
@@ -864,6 +881,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
   }, [
     editor,
     isMarkdownDoc,
+    isPlainText,
     isDirty,
     importedFromExternal,
     filePath,
@@ -897,8 +915,9 @@ export const WordEditor: React.FC<WordEditorProps> = ({
   useEffect(() => {
     if (editor) {
       (editor.storage as unknown as Record<string, unknown>).pfMarkdownMode = isMarkdownDoc;
+      setPlainTextMode(editor, isPlainText);
     }
-  }, [editor, isMarkdownDoc]);
+  }, [editor, isMarkdownDoc, isPlainText]);
 
   const handleSwitchMdMode = useCallback(
     async (nextMode: 'visual' | 'source') => {
@@ -1074,6 +1093,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
   const handleNew = useCallback(async () => {
     if (!(await confirmBeforeDiscard())) return;
     await syncDocIdForPath();
+    if (editor) setPlainTextMode(editor, false);
     editor?.commands.setContent('<p></p>', false);
     originalRef.current = null;
     setCommentsOf(undefined);
@@ -1102,6 +1122,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
     }
     if (res.html !== undefined) {
       await syncDocIdForPath(res.filePath);
+      if (editor) setPlainTextMode(editor, isPlainTextPath(res.filePath));
       editor?.commands.setContent(res.html, false, htmlParseOptions(res.filePath));
       trackOriginal(res.originalId, res.targetHash, false);
       applyPageSettings(res.pageSettings);
@@ -1287,12 +1308,16 @@ export const WordEditor: React.FC<WordEditorProps> = ({
         setStatusText('Clipboard-ul este gol');
         return;
       }
+      if (isPlainText) {
+        pastePlainText(editor, text);
+        return;
+      }
       const fixed = fixCedillaDiacritics(text);
       editor.chain().focus().insertContent(fixed).run();
     } catch {
       setStatusText('Nu am putut citi clipboard-ul (folosește Ctrl+V)');
     }
-  }, [editor]);
+  }, [editor, isPlainText]);
 
   const handleFixDiacritics = useCallback(() => {
     if (!editor) return;
@@ -1689,6 +1714,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
         onFixDiacritics={handleFixDiacritics}
         docStyle={docStyle}
         markdownMode={isMarkdownDoc}
+        plainText={isPlainText}
         comments={comments.comments.length > 0 ? { count: comments.comments.length, open: comments.open, onToggle: comments.toggle } : undefined}
       />
 
@@ -2171,7 +2197,7 @@ export const WordEditor: React.FC<WordEditorProps> = ({
           </div>
         ) : (
         <div
-          className={`print-page bg-white shadow-md border border-slate-300/80 rounded-[2px] flex flex-col shrink-0 h-fit mb-8${docStyle ? ' pf-docx-style' : ''}`}
+          className={`print-page bg-white shadow-md border border-slate-300/80 rounded-[2px] flex flex-col shrink-0 h-fit mb-8${docStyle ? ' pf-docx-style' : ''}${isPlainText ? ' pf-plain-text' : ''}`}
           style={{
             ...(docStyle ? (docStyleCssVars(docStyle) as React.CSSProperties) : {}),
             width: `${pageDims.width}px`,

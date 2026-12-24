@@ -33,6 +33,7 @@
   WriteRegStr SHELL_CONTEXT "Software\PatruFoi\Capabilities\FileAssociations" ".xlsx" "PatruFoi.Tabel"
   WriteRegStr SHELL_CONTEXT "Software\PatruFoi\Capabilities\FileAssociations" ".csv" "PatruFoi.CSV"
   WriteRegStr SHELL_CONTEXT "Software\PatruFoi\Capabilities\FileAssociations" ".pptx" "PatruFoi.Prezentari"
+  WriteRegStr SHELL_CONTEXT "Software\PatruFoi\Capabilities\FileAssociations" ".txt" "PatruFoi.Text"
   WriteRegStr SHELL_CONTEXT "Software\RegisteredApplications" "PatruFoi" "Software\PatruFoi\Capabilities"
 
   WriteRegStr SHELL_CONTEXT "Software\Classes\Applications\PatruFoi.exe\shell\open\command" "" '"$INSTDIR\PatruFoi.exe" "%1"'
@@ -43,10 +44,19 @@
   WriteRegStr SHELL_CONTEXT "Software\Classes\Applications\PatruFoi.exe\SupportedTypes" ".xlsx" ""
   WriteRegStr SHELL_CONTEXT "Software\Classes\Applications\PatruFoi.exe\SupportedTypes" ".csv" ""
   WriteRegStr SHELL_CONTEXT "Software\Classes\Applications\PatruFoi.exe\SupportedTypes" ".pptx" ""
+  WriteRegStr SHELL_CONTEXT "Software\Classes\Applications\PatruFoi.exe\SupportedTypes" ".txt" ""
+
+  ; .txt is only offered under "Deschide cu": listing it in package.json fileAssociations would take it over from Notepad.
+  WriteRegStr SHELL_CONTEXT "Software\Classes\PatruFoi.Text" "" "Document text"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\PatruFoi.Text\DefaultIcon" "" "$INSTDIR\PatruFoi.exe,0"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\PatruFoi.Text\shell\open\command" "" '"$INSTDIR\PatruFoi.exe" "%1"'
+  WriteRegNone SHELL_CONTEXT "Software\Classes\.txt\OpenWithProgids" "PatruFoi.Text"
 !macroend
 
 !macro customUnInstall
   DeleteRegValue SHELL_CONTEXT "Software\RegisteredApplications" "PatruFoi"
   DeleteRegKey SHELL_CONTEXT "Software\PatruFoi"
   DeleteRegKey SHELL_CONTEXT "Software\Classes\Applications\PatruFoi.exe"
+  DeleteRegValue SHELL_CONTEXT "Software\Classes\.txt\OpenWithProgids" "PatruFoi.Text"
+  DeleteRegKey SHELL_CONTEXT "Software\Classes\PatruFoi.Text"
 !macroend

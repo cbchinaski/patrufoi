@@ -259,7 +259,7 @@ export const HomeLauncher: React.FC<HomeLauncherProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="font-medium text-sm text-ink">Deschide fișier</div>
-                <div className="text-xs text-ink-2 truncate">Document .docx sau .pdf din calculator</div>
+                <div className="text-xs text-ink-2 truncate">Document Word, PDF sau text (.txt) din calculator</div>
               </div>
             </button>
 

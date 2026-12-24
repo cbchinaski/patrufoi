@@ -17,6 +17,11 @@ if (version.startsWith('0.')) {
 
 module.exports = {
   ...build,
+  // A package only offers its file types, so .txt stays with Notepad (see build/installer.nsh).
+  fileAssociations: [
+    ...build.fileAssociations,
+    { ext: 'txt', name: 'PatruFoi.Text', description: 'Document text', icon: 'build/modul-scriitor.ico' },
+  ],
   extraMetadata: {
     description: 'Documente, PDF, prezentări și foi de calcul, 100% pe calculatorul tău. Fără cont, fără internet.',
   },

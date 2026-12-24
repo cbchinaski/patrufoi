@@ -59,7 +59,7 @@ under my direction. [How that worked](#how-ai-was-used) is described below.
 | ![Spreadsheet with a budget and a chart](docs/img/screenshots/sheets.png) | **Tabel (spreadsheets)**<br>`.xlsx` and `.csv`, formulas across sheets, charts, pivot tables, conditional formatting, filters, table styles. |
 | ![Presentation with a chart](docs/img/screenshots/slides.png) | **Prezentări (presentations)**<br>`.pptx`, themes, charts, tables, shapes, transitions, speaker notes and presenter mode. |
 | ![PDF with a highlighted sentence](docs/img/screenshots/pdf.png) | **PDF**<br>Read, search, highlight, draw, sign, fill in forms. Rotate, reorder, extract and merge pages. Turn photos into a PDF. |
-| ![Home screen](docs/img/screenshots/home.png) | **Scriitor (documents)**, shown above<br>`.docx` with real pages, and Markdown in visual or source view. Tables, images, headers and footers, Romanian spell checking and a diacritics bar. |
+| ![Home screen](docs/img/screenshots/home.png) | **Scriitor (documents)**, shown above<br>`.docx` with real pages, Markdown in visual or source view, and plain text (`.txt`). Tables, images, headers and footers, Romanian spell checking and a diacritics bar. |
 
 32 templates cover school reports, letters, CVs, budgets, timetables and presentations.
 

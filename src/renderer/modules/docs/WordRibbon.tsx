@@ -107,6 +107,8 @@ interface WordRibbonProps {
   onUndoOverride?: () => void;
   onRedoOverride?: () => void;
   markdownMode?: boolean;
+  /** Fișier .txt: rămân doar uneltele care nu formatează. */
+  plainText?: boolean;
   /** Stilul unui .docx străin: ce arată listele de font și mărime când textul nu are unul al lui. */
   docStyle?: DocStyle;
   /** Lipsă = documentul n-are comentarii. */
@@ -215,6 +217,7 @@ export const WordRibbon: React.FC<WordRibbonProps> = ({
   onUndoOverride,
   onRedoOverride,
   markdownMode = false,
+  plainText = false,
   docStyle,
   comments,
 }) => {
@@ -261,7 +264,8 @@ export const WordRibbon: React.FC<WordRibbonProps> = ({
 
   const isDark = theme === 'dark';
   const inTable = Boolean(editor?.isActive('table'));
-  const effectiveTab: RibbonTab = tab === 'table' && !inTable ? 'home' : tab;
+  const effectiveTab: RibbonTab =
+    (tab === 'table' && !inTable) || (tab === 'insert' && plainText) ? 'home' : tab;
   const blockStyle = editor?.isActive('heading')
     ? (docStyle?.headings[String(editor.getAttributes('heading').level) as DocHeadingLevel] ?? docStyle?.base)
     : docStyle?.base;
@@ -306,7 +310,7 @@ export const WordRibbon: React.FC<WordRibbonProps> = ({
           <button onClick={onOpenTemplates} className={btn()} title="Nou din șablon" data-testid="pf-docs-templates-btn">
             <LayoutTemplate className="w-4 h-4" />
           </button>
-          <button onClick={onOpen} className={btn()} title="Deschide .docx (Ctrl+O)">
+          <button onClick={onOpen} className={btn()} title="Deschide .docx, .md sau .txt (Ctrl+O)">
             <FolderOpen className="w-4 h-4" />
           </button>
           <button onClick={onSave} className={btn()} title="Salvează (Ctrl+S)">
@@ -346,7 +350,7 @@ export const WordRibbon: React.FC<WordRibbonProps> = ({
 
         {/* Ribbon tab selector */}
         <div onMouseDown={keepEditorFocus(editor)} className="flex items-center gap-1">
-          {(['home', 'insert', 'layout'] as RibbonTab[]).map((t) => {
+          {((plainText ? ['home', 'layout'] : ['home', 'insert', 'layout']) as RibbonTab[]).map((t) => {
             const labels: Record<Exclude<RibbonTab, 'table'>, string> = {
               home: 'Acasă',
               insert: 'Inserare',
@@ -459,7 +463,21 @@ export const WordRibbon: React.FC<WordRibbonProps> = ({
               <ClipboardPaste className="w-4 h-4" />
             </button>
             <div className="h-5 w-px bg-line mx-1" />
+          </>
+        )}
 
+        {effectiveTab === 'home' && editor && plainText && (
+          <>
+            <DiacriticsBar editor={editor} onFixDiacritics={onFixDiacritics} btnClass={btn} />
+            <div className="h-5 w-px bg-line mx-1" />
+            <span data-testid="pf-plain-text-hint" className="text-xs text-ink-2">
+              Text simplu, fără formatare. Pentru titluri, culori sau tabele, folosește «Salvează ca» și alege Word (.docx).
+            </span>
+          </>
+        )}
+
+        {effectiveTab === 'home' && editor && !plainText && (
+          <>
             {/* Block style */}
             <select
               data-testid="pf-docs-style-select"

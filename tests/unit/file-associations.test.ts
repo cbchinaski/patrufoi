@@ -15,9 +15,9 @@ const moduleExtensions: string[] = Object.values(MODULE_DEFINITIONS).flatMap((de
 ]);
 
 describe('installer file associations', () => {
-  it('A1: every module extension has a file association', () => {
+  it('A1: every module extension has a file association, except .txt which stays with Notepad', () => {
     const missing = moduleExtensions.filter((ext) => !assocs.some((a) => a.ext === ext));
-    expect(missing).toEqual([]);
+    expect(missing).toEqual(['txt']);
   });
 
   it('A2: association names are unique', () => {
@@ -83,5 +83,11 @@ describe('installer file associations', () => {
     for (const a of assocs) {
       expect(nsh).toContain(`".${a.ext}" "${a.name}"`);
     }
+  });
+
+  it('A10: .txt is offered under "Open with" without becoming the default', () => {
+    const nsh = fs.readFileSync(path.join(root, 'build', 'installer.nsh'), 'utf8');
+    expect(nsh).toContain('WriteRegNone SHELL_CONTEXT "Software\\Classes\\.txt\\OpenWithProgids" "PatruFoi.Text"');
+    expect(nsh).not.toMatch(/WriteRegStr SHELL_CONTEXT "Software\\Classes\\\.txt" ""/);
   });
 });

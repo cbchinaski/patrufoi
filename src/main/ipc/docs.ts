@@ -21,6 +21,8 @@ import {
   exportHtmlToMarkdown,
   isMarkdownPath,
 } from '../md-io';
+import { exportDocToText } from '../txt-io';
+import { isPlainTextPath } from '../../shared/plain-text';
 import {
   clearAutosave,
   listAutosaves,
@@ -83,7 +85,9 @@ export function registerDocsIpc(): void {
         await rememberFolderFromFile(targetPath);
       }
       let result: SaveResult | null = { filePath: targetPath, fileName: path.basename(targetPath) };
-      if (isMarkdownPath(targetPath)) {
+      if (isPlainTextPath(targetPath)) {
+        await exportDocToText(targetPath, payload.doc, targetPath);
+      } else if (isMarkdownPath(targetPath)) {
         await exportHtmlToMarkdown(targetPath, payload);
       } else {
         const win = BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getAllWindows()[0];
@@ -101,7 +105,13 @@ export function registerDocsIpc(): void {
     try {
       const win = BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getAllWindows()[0];
       const currentIsMd = payload.filePath ? isMarkdownPath(payload.filePath) : false;
-      const filters = currentIsMd
+      const currentIsTxt = isPlainTextPath(payload.filePath);
+      const filters = currentIsTxt
+        ? [
+            { name: 'Text simplu', extensions: ['txt'] },
+            { name: 'Word Document', extensions: ['docx'] },
+          ]
+        : currentIsMd
         ? [
             { name: 'Markdown', extensions: ['md', 'markdown'] },
             { name: 'Word Document', extensions: ['docx'] },
@@ -124,13 +134,15 @@ export function registerDocsIpc(): void {
       }
       const finalPath = ensureExtension(
         res.filePath,
-        currentIsMd ? '.md' : '.docx',
-        ['.docx', '.md', '.markdown'],
+        currentIsTxt ? '.txt' : currentIsMd ? '.md' : '.docx',
+        currentIsTxt ? ['.txt', '.docx'] : ['.docx', '.md', '.markdown'],
       );
       grantPath(finalPath);
       await rememberFolderFromFile(finalPath);
       let result: SaveResult | null = { filePath: finalPath, fileName: path.basename(finalPath) };
-      if (isMarkdownPath(finalPath)) {
+      if (isPlainTextPath(finalPath)) {
+        await exportDocToText(finalPath, payload.doc, payload.filePath);
+      } else if (isMarkdownPath(finalPath)) {
         await exportHtmlToMarkdown(finalPath, payload);
       } else {
         result = await saveDocxFile(win, finalPath, payload);

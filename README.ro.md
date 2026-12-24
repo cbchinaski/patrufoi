@@ -61,7 +61,7 @@ Sunt QA, nu programator. Eu am definit produsul, am luat deciziile și l-am test
 | ![Foaie de calcul cu buget și grafic](docs/img/screenshots/sheets.png) | **Tabel**<br>`.xlsx` și `.csv`, formule între foi, grafice, tabele pivot, formatare condiționată, filtre, stiluri de tabel. |
 | ![Prezentare cu grafic](docs/img/screenshots/slides.png) | **Prezentări**<br>`.pptx`, teme, grafice, tabele, forme, tranziții, note și modul prezentator. |
 | ![PDF cu o propoziție evidențiată](docs/img/screenshots/pdf.png) | **PDF**<br>Citești, cauți, evidențiezi, desenezi, semnezi, completezi formulare. Rotești, reordonezi, extragi și combini pagini. Faci PDF din poze. |
-| ![Ecranul de start](docs/img/screenshots/home.png) | **Scriitor**, în imaginea de sus<br>`.docx` cu pagini reale și Markdown, editat vizual sau ca sursă. Tabele, imagini, antet și subsol, corectură în română și bară de diacritice. |
+| ![Ecranul de start](docs/img/screenshots/home.png) | **Scriitor**, în imaginea de sus<br>`.docx` cu pagini reale, Markdown editat vizual sau ca sursă și text simplu (`.txt`). Tabele, imagini, antet și subsol, corectură în română și bară de diacritice. |
 
 Cele 32 de șabloane acoperă referate, scrisori, CV-uri, bugete, orare și prezentări.
 
