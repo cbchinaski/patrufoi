@@ -127,11 +127,16 @@ The finished app contains no AI and needs none.
 
 ## Install
 
-PatruFoi runs on Windows 10 and 11. Get the latest installer or the portable `.zip` from [Releases](../../releases).
-No administrator rights are needed.
+PatruFoi runs on Windows 10 and 11.
+
+**Recommended:** [install it from the Microsoft Store](https://apps.microsoft.com/detail/9NPD4J6MMTH3). It is free, the package is
+signed by Microsoft, and updates come through the Store.
+
+**Alternative:** get the installer or the portable `.zip` from [Releases](../../releases). No administrator rights are
+needed.
 
 > [!NOTE]
-> The installer is not digitally signed yet, so Windows SmartScreen may show "Windows protected your PC". Check that you
+> The GitHub installer is not digitally signed, so Windows SmartScreen may show "Windows protected your PC". Check that you
 > downloaded it from this page, then choose **More info → Run anyway**. If Smart App Control is on in Windows 11, it can
 > block unsigned apps with no such option. Please do not turn it off just for PatruFoi.
 

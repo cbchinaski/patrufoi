@@ -126,11 +126,16 @@ Aplicația finală nu conține AI și nu are nevoie de el.
 
 ## Instalare
 
-PatruFoi merge pe Windows 10 și 11. Ia cel mai nou installer sau arhiva portabilă `.zip` din [Releases](../../releases).
-Nu ai nevoie de drepturi de administrator.
+PatruFoi merge pe Windows 10 și 11.
+
+**Recomandat:** [instalează din Microsoft Store](https://apps.microsoft.com/detail/9NPD4J6MMTH3). E gratuit, pachetul e semnat de
+Microsoft, iar actualizările vin prin Store.
+
+**Alternativ:** ia installerul sau arhiva portabilă `.zip` din [Releases](../../releases). Nu ai nevoie de drepturi de
+administrator.
 
 > [!NOTE]
-> Installerul nu e încă semnat digital, deci Windows SmartScreen poate afișa „Windows protected your PC”. Verifică dacă
+> Installerul de pe GitHub nu e semnat digital, deci Windows SmartScreen poate afișa „Windows protected your PC”. Verifică dacă
 > l-ai descărcat de pe această pagină, apoi alege **More info → Run anyway**. Dacă Smart App Control e pornit în Windows 11,
 > poate bloca aplicațiile nesemnate fără această opțiune. Te rog să nu îl oprești doar pentru PatruFoi.
 
