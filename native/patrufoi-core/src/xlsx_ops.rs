@@ -123,6 +123,9 @@ pub struct SheetDataValidation {
     pub strict: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allow_blank: Option<bool>,
+    /// Zona spre care duce numele definit din `source` (`Orase` → `'2026'!$A$1:$A$3`), doar pentru citit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -1503,7 +1506,7 @@ fn parse_chart_xml(
     })
 }
 
-fn parse_sqref_ranges(sqref: &str) -> Vec<SheetMergeRange> {
+pub(crate) fn parse_sqref_ranges(sqref: &str) -> Vec<SheetMergeRange> {
     let mut ranges = Vec::new();
     for token in sqref.split_whitespace() {
         let token = token.trim();
@@ -1531,7 +1534,7 @@ fn parse_sqref_ranges(sqref: &str) -> Vec<SheetMergeRange> {
     ranges
 }
 
-fn parse_dv_formula1(raw: &str) -> Option<SheetDataValidationSource> {
+pub(crate) fn parse_dv_formula1(raw: &str) -> Option<SheetDataValidationSource> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;
@@ -1557,11 +1560,21 @@ fn parse_dv_formula1(raw: &str) -> Option<SheetDataValidationSource> {
 }
 
 struct PendingDv {
-    ranges: Vec<SheetMergeRange>,
+    sqref: String,
     strict: Option<bool>,
     allow_blank: Option<bool>,
-    in_formula1: bool,
     formula1: String,
+}
+
+/// Textul elementului care tocmai s-a închis la `end`, așa cum e în fișier. Listele spre altă foaie îl țin
+/// într-un copil (`<x14:formula1><xm:f>…</xm:f></x14:formula1>`).
+fn element_text(xml: &str, start: usize, end: usize) -> String {
+    let inner = xml.get(start..end).and_then(|s| s.rfind("</").map(|at| &s[..at])).unwrap_or("");
+    let text = match (inner.find('<'), inner.find('>'), inner.rfind("</")) {
+        (Some(_), Some(open), Some(close)) if open < close => &inner[open + 1..close],
+        _ => inner,
+    };
+    crate::xlsx_patch_xml::unescape(text)
 }
 
 fn parse_sheet_xml_meta(sheet_xml: &str, xf_styles: &[SheetCellStyle]) -> SheetXmlMeta {
@@ -1571,6 +1584,8 @@ fn parse_sheet_xml_meta(sheet_xml: &str, xf_styles: &[SheetCellStyle]) -> SheetX
     let mut filter: Option<(u32, u32)> = None;
     let mut in_custom_view = false;
     let mut cur_dv: Option<PendingDv> = None;
+    let mut dv_text_at = 0usize;
+    let sheet_xml = sheet_xml.trim_start_matches('\u{feff}');
     let mut reader = XmlReader::from_str(sheet_xml);
     reader.config_mut().trim_text(true);
     let mut buf = Vec::new();
@@ -1585,11 +1600,14 @@ fn parse_sheet_xml_meta(sheet_xml: &str, xf_styles: &[SheetCellStyle]) -> SheetX
             // Vizualizările salvate au filtre și coloane proprii, care nu sunt ale foii.
             Ok(Event::Start(ref e)) if e.name().local_name().as_ref() == "customSheetViews" => in_custom_view = true,
             Ok(Event::End(ref e)) if e.name().local_name().as_ref() == "customSheetViews" => in_custom_view = false,
+            // `<dataValidation>` sau, pentru listele de pe altă foaie făcute în Excel, `<x14:dataValidation>`.
             Ok(Event::Start(ref e)) if e.name().local_name().as_ref() == "dataValidation" => {
                 let mut is_list = false;
                 let mut hide_dropdown = false;
                 let mut sqref = String::new();
-                let mut strict = None;
+                // Fără `showErrorMessage`, Excel nu blochează nimic.
+                let mut shows_error = false;
+                let mut blocks = true;
                 let mut allow_blank = None;
                 for attr in e.attributes().flatten() {
                     match attr.key.local_name().as_ref() {
@@ -1607,62 +1625,51 @@ fn parse_sheet_xml_meta(sheet_xml: &str, xf_styles: &[SheetCellStyle]) -> SheetX
                                 allow_blank = Some(false);
                             }
                         }
+                        "showErrorMessage" => {
+                            shows_error = matches!(attr_str(&attr), Some("1") | Some("true"));
+                        }
                         "errorStyle" => {
-                            if matches!(attr_str(&attr), Some("information") | Some("warning")) {
-                                strict = Some(false);
-                            }
+                            blocks = !matches!(attr_str(&attr), Some("information") | Some("warning"));
                         }
                         _ => {}
                     }
                 }
                 if is_list && !hide_dropdown {
-                    let ranges = parse_sqref_ranges(&sqref);
-                    if !ranges.is_empty() {
-                        cur_dv = Some(PendingDv {
-                            ranges,
-                            strict,
-                            allow_blank,
-                            in_formula1: false,
-                            formula1: String::new(),
-                        });
+                    cur_dv = Some(PendingDv {
+                        sqref,
+                        strict: if shows_error && blocks { None } else { Some(false) },
+                        allow_blank,
+                        formula1: String::new(),
+                    });
+                }
+            }
+            Ok(Event::Start(ref e))
+                if cur_dv.is_some() && matches!(e.name().local_name().as_ref(), "formula1" | "sqref") =>
+            {
+                dv_text_at = reader.buffer_position() as usize;
+            }
+            Ok(Event::End(ref e))
+                if cur_dv.is_some() && matches!(e.name().local_name().as_ref(), "formula1" | "sqref") =>
+            {
+                let text = element_text(sheet_xml, dv_text_at, reader.buffer_position() as usize);
+                if let Some(dv) = cur_dv.as_mut() {
+                    if e.name().local_name().as_ref() == "sqref" {
+                        dv.sqref = text;
+                    } else {
+                        dv.formula1 = text;
                     }
-                }
-            }
-            Ok(Event::Start(ref e)) if cur_dv.is_some() && e.name().local_name().as_ref() == "formula1" => {
-                if let Some(dv) = cur_dv.as_mut() {
-                    dv.in_formula1 = true;
-                    dv.formula1.clear();
-                }
-            }
-            Ok(Event::Text(ref e)) if cur_dv.as_ref().is_some_and(|d| d.in_formula1) => {
-                if let Some(dv) = cur_dv.as_mut() {
-                    let raw: &str = e.as_ref();
-                    dv.formula1.push_str(raw);
-                }
-            }
-            Ok(Event::GeneralRef(ref e)) if cur_dv.as_ref().is_some_and(|d| d.in_formula1) => {
-                if let Some(dv) = cur_dv.as_mut() {
-                    let name: &str = e.as_ref();
-                    dv.formula1.push('&');
-                    dv.formula1.push_str(name);
-                    dv.formula1.push(';');
-                }
-            }
-            Ok(Event::End(ref e)) if cur_dv.is_some() && e.name().local_name().as_ref() == "formula1" => {
-                if let Some(dv) = cur_dv.as_mut() {
-                    dv.in_formula1 = false;
                 }
             }
             Ok(Event::End(ref e)) if e.name().local_name().as_ref() == "dataValidation" => {
                 if let Some(dv) = cur_dv.take() {
-                    let unescaped = quick_xml::escape::unescape(&dv.formula1)
-                        .map_or_else(|_| dv.formula1.clone(), |v| v.into_owned());
-                    if let Some(source) = parse_dv_formula1(&unescaped) {
+                    let ranges = parse_sqref_ranges(&dv.sqref);
+                    if let Some(source) = parse_dv_formula1(&dv.formula1).filter(|_| !ranges.is_empty()) {
                         meta.validations.push(SheetDataValidation {
-                            ranges: dv.ranges,
+                            ranges,
                             source,
                             strict: dv.strict,
                             allow_blank: dv.allow_blank,
+                            resolved: None,
                         });
                     }
                 }
@@ -1842,6 +1849,35 @@ fn written_by_excel_2007(archive: &mut ZipArchive<fs::File>) -> bool {
         || after(&text("xl/workbook.xml"), " lastEdited=\"", '"').is_some_and(|v| v <= 4)
 }
 
+/// Numele definite: (nume cu litere mici, foaia la care se limitează, formula).
+fn defined_names(workbook_xml: &str) -> Vec<(String, Option<usize>, String)> {
+    let Ok(doc) = crate::xlsx_patch_xml::Doc::parse(workbook_xml.as_bytes()) else {
+        return Vec::new();
+    };
+    let local = |name: &str| name.rsplit(':').next().unwrap_or(name).to_string();
+    let Some(list) = doc.root.children.iter().find(|c| local(&c.name) == "definedNames") else {
+        return Vec::new();
+    };
+    list.children
+        .iter()
+        .filter_map(|n| {
+            let sheet = doc.attr(n, "localSheetId").and_then(|v| v.parse().ok());
+            Some((doc.attr(n, "name")?.to_lowercase(), sheet, doc.text_of(n).trim().to_string()))
+        })
+        .collect()
+}
+
+/// Lista dintr-un nume definit (`=Orase`) primește și zona numelui; cel al foii are întâietate.
+fn resolve_named_lists(validations: &mut [SheetDataValidation], sheet: usize, names: &[(String, Option<usize>, String)]) {
+    for v in validations {
+        if let SheetDataValidationSource::Range { range_ref } = &v.source {
+            let wanted = range_ref.to_lowercase();
+            let find = |scope: Option<usize>| names.iter().find(|n| n.0 == wanted && n.1 == scope);
+            v.resolved = find(Some(sheet)).or_else(|| find(None)).map(|n| n.2.clone());
+        }
+    }
+}
+
 fn read_xlsx_meta(input_path: &str, sheet_names: &[String]) -> Vec<SheetXmlMeta> {
     let Ok(file) = fs::File::open(input_path) else {
         return Vec::new();
@@ -1867,6 +1903,11 @@ fn read_xlsx_meta(input_path: &str, sheet_names: &[String]) -> Vec<SheetXmlMeta>
     let mut global_chart_idx = 0usize;
     let part_paths = sheet_part_paths(&mut archive);
     let excel_2007 = written_by_excel_2007(&mut archive);
+    let mut workbook_xml = String::new();
+    if let Ok(mut f) = archive.by_name("xl/workbook.xml") {
+        let _ = f.read_to_string(&mut workbook_xml);
+    }
+    let names = defined_names(&workbook_xml);
     for (idx, sheet_name) in sheet_names.iter().enumerate() {
         let path = part_paths
             .get(idx)
@@ -1969,6 +2010,7 @@ fn read_xlsx_meta(input_path: &str, sheet_names: &[String]) -> Vec<SheetXmlMeta>
             }
         }
 
+        resolve_named_lists(&mut meta.validations, idx, &names);
         out.push(meta);
     }
     out
@@ -4179,6 +4221,7 @@ mod tests {
                         },
                         strict: None,
                         allow_blank: None,
+                        resolved: None,
                     },
                     SheetDataValidation {
                         ranges: vec![SheetMergeRange {
@@ -4192,6 +4235,7 @@ mod tests {
                         },
                         strict: Some(false),
                         allow_blank: None,
+                        resolved: None,
                     },
                 ]),
                 charts: None,

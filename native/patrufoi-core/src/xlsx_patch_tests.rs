@@ -751,6 +751,66 @@ fn patch_adds_and_updates_list_validations_keeping_other_rules() {
     assert_eq!(dvs.len(), 2);
 }
 
+const EXCEL_LISTS: &str = r#"</sheetData><dataValidations count="4" disablePrompts="1"><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Greșit" error="Doar din listă" promptTitle="Ajutor" prompt="Alege" sqref="A1:A5"><formula1>"Da &amp; Nu,Poate"</formula1></dataValidation><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="D1:D5"><formula1>Orase</formula1></dataValidation><dataValidation type="list" errorStyle="warning" allowBlank="1" showErrorMessage="1" sqref="E1:E5"><formula1>"Unu,Doi"</formula1></dataValidation><dataValidation type="list" allowBlank="1" showInputMessage="1" sqref="F1:F5"><formula1>"Roșu,Verde"</formula1></dataValidation></dataValidations>"#;
+const X14_LIST: &str = r#"<extLst><ext uri="{X}"/><ext uri="{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:dataValidations count="1" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:dataValidation type="list" allowBlank="1" showErrorMessage="1" prompt="Oraș"><x14:formula1><xm:f>Note!$A$1:$A$3</xm:f></x14:formula1><xm:sqref>C1:C5</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst>"#;
+
+/// Listele așa cum le scrie Excel; cea de pe altă foaie stă în `<extLst>`.
+fn excel_lists(name: &str) -> Case {
+    let mut parts = fixture();
+    with(&mut parts, "xl/worksheets/sheet1.xml", "</sheetData>", EXCEL_LISTS);
+    with(&mut parts, "xl/worksheets/sheet1.xml", r#"<extLst><ext uri="{X}"/></extLst>"#, X14_LIST);
+    with(
+        &mut parts,
+        "xl/workbook.xml",
+        "<definedNames/>",
+        r#"<definedNames><definedName name="Orase" localSheetId="1">Date!$Z$1</definedName><definedName name="orase">Note!$B$1:$B$3</definedName></definedNames>"#,
+    );
+    Case::new(name, &parts)
+}
+
+#[test]
+fn excel_lists_are_read_with_other_sheets_names_and_alerts_off() {
+    let case = excel_lists("liste-excel-citire");
+    let lists = case.model["sheets"][0]["validations"].as_array().unwrap();
+    assert_eq!(lists.len(), 5);
+    assert_eq!(lists[0]["source"]["items"], json!(["Da & Nu", "Poate"]));
+    assert!(lists[0].get("strict").is_none());
+    assert_eq!(lists[1]["source"]["ref"], "Orase");
+    assert_eq!(lists[1]["resolved"], "Note!$B$1:$B$3");
+    assert_eq!(lists[2]["strict"], false);
+    assert_eq!(lists[3]["strict"], false, "alerta oprită în Excel nu blochează");
+    assert_eq!(lists[4]["source"]["ref"], "Note!$A$1:$A$3");
+    assert_eq!(lists[4]["ranges"], json!([{ "startRow": 0, "startCol": 2, "endRow": 4, "endCol": 2 }]));
+}
+
+#[test]
+fn adding_a_list_keeps_the_excel_ones_with_messages_and_style() {
+    let mut case = excel_lists("liste-excel-adaugare");
+    let lists = case.model["sheets"][0]["validations"].as_array_mut().unwrap();
+    // A3 a fost scos din prima listă, iar C1:C2 din cea de pe altă foaie.
+    lists[0]["ranges"] = json!([{ "startRow": 0, "startCol": 0, "endRow": 1, "endCol": 0 }, { "startRow": 3, "startCol": 0, "endRow": 4, "endCol": 0 }]);
+    lists[4]["ranges"] = json!([{ "startRow": 2, "startCol": 2, "endRow": 4, "endCol": 2 }]);
+    lists.push(json!({ "ranges": [{ "startRow": 0, "startCol": 9, "endRow": 0, "endCol": 9 }], "source": { "kind": "list", "items": ["Mic"] } }));
+    let sheet = case.patched().get("xl/worksheets/sheet1.xml");
+    let expected = EXCEL_LISTS
+        .replace("</sheetData>", "")
+        .replace(r#"count="4""#, r#"count="5""#)
+        .replace("A1:A5", "A1:A2 A4:A5")
+        .replace("</dataValidations>", "");
+    assert!(sheet.contains(&expected), "{sheet}");
+    assert!(sheet.contains(r#"sqref="J1"><formula1>"Mic"</formula1></dataValidation></dataValidations>"#), "{sheet}");
+    assert!(sheet.contains(&X14_LIST.replace("C1:C5", "C3:C5")), "{sheet}");
+}
+
+#[test]
+fn removing_the_list_from_another_sheet_leaves_no_empty_extension() {
+    let mut case = excel_lists("liste-excel-stergere");
+    case.model["sheets"][0]["validations"].as_array_mut().unwrap().pop();
+    let sheet = case.patched().get("xl/worksheets/sheet1.xml");
+    assert!(sheet.contains(r#"<extLst><ext uri="{X}"/></extLst>"#), "{sheet}");
+    assert!(sheet.contains(EXCEL_LISTS), "{sheet}");
+}
+
 #[path = "xlsx_restruct_tests.rs"]
 mod restruct;
 

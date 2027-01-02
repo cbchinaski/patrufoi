@@ -323,6 +323,9 @@ function insertNewline(el: HTMLTextAreaElement): string {
   return el.value;
 }
 
+/** Câte celule dintr-un interval se citesc ca să verificăm o valoare; meniul arată mai puține. */
+const MAX_CHECKED_CELLS = 200_000;
+
 export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
   initialFilePath,
   initialFileName,
@@ -379,6 +382,8 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
     y: number;
     width: number;
     options: string[];
+    /** Opțiunile vin dintr-o formulă pe care nu o putem citi. */
+    unreadable: boolean;
     highlight: number;
   } | null>(null);
   const dropdownMenuRef = useRef<HTMLDivElement>(null);
@@ -1032,8 +1037,10 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
       }
       const dv = findValidationForCell(activeSheet.validations, row, col);
       if (dv) {
-        const options = resolveValidationOptions(dv, workbook, activeSheetIdx, shownEvaluator);
+        const options = resolveValidationOptions(dv, workbook, activeSheetIdx, shownEvaluator, MAX_CHECKED_CELLS);
         if (!isValidationValueAllowed(normalized, dv, options)) {
+          // Enter sau clicul mută și selecția, iar mutarea ar șterge mesajul înainte să se vadă.
+          keepNoticeOnceRef.current = true;
           setStructureNotice(
             'Valoarea nu este în listă. Alege una dintre opțiunile din lista derulantă.',
           );
@@ -1172,7 +1179,8 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
     (row: number, col: number, rect: DOMRect) => {
       const dv = findValidationForCell(activeSheet.validations, row, col);
       if (!dv) return;
-      const options = resolveValidationOptions(dv, workbook, activeSheetIdx, shownEvaluator);
+      const found = resolveValidationOptions(dv, workbook, activeSheetIdx, shownEvaluator);
+      const options = found ?? [];
       const currentRaw = (activeSheet.cells[cellKey(row, col)]?.raw ?? '').trim().toLowerCase();
       const matchIdx = options.findIndex((opt) => opt.trim().toLowerCase() === currentRaw);
       const menuWidth = Math.max(rect.width, 150);
@@ -1189,6 +1197,7 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
         y,
         width: menuWidth,
         options,
+        unreadable: found === null,
         highlight: matchIdx >= 0 ? matchIdx : 0,
       });
     },
@@ -1506,7 +1515,7 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
     }
     const dv = findValidationForCell(activeSheet.validations, pending.row, pending.col);
     if (dv) {
-      const options = resolveValidationOptions(dv, workbook, activeSheetIdx, shownEvaluator);
+      const options = resolveValidationOptions(dv, workbook, activeSheetIdx, shownEvaluator, MAX_CHECKED_CELLS);
       if (!isValidationValueAllowed(normalized, dv, options)) {
         setStructureNotice(
           'Valoarea nu este în listă. Alege una dintre opțiunile din lista derulantă.',
@@ -4866,7 +4875,11 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
           className="fixed z-50 max-w-xs max-h-56 overflow-y-auto rounded-lg border border-line-strong bg-surface shadow-xl py-1"
         >
           {dropdownMenu.options.length === 0 ? (
-            <div className="px-3 py-2 text-xs text-ink-3">Lista nu are opțiuni.</div>
+            <div className="px-3 py-2 text-xs text-ink-3">
+              {dropdownMenu.unreadable
+                ? 'Opțiunile vin dintr-o formulă pe care PatruFoi nu o poate citi. Poți scrie orice valoare.'
+                : 'Lista nu are opțiuni.'}
+            </div>
           ) : (
             dropdownMenu.options.map((opt, idx) => {
               const currentVal = (

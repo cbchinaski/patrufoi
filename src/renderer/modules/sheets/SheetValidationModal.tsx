@@ -71,11 +71,13 @@ export const SheetValidationModal: React.FC<SheetValidationModalProps> = ({
   const previewOptions = useMemo(() => {
     if (kind === 'list') return parsedItems;
     if (!parsedRange || rangeSheetMissing) return [];
-    return resolveValidationOptions(
-      { ranges: [], source: { kind: 'range', ref: parsedRange.canonicalRef } },
-      workbook,
-      activeSheetIdx,
-      evaluator,
+    return (
+      resolveValidationOptions(
+        { ranges: [], source: { kind: 'range', ref: parsedRange.canonicalRef } },
+        workbook,
+        activeSheetIdx,
+        evaluator,
+      ) ?? []
     );
   }, [kind, parsedItems, parsedRange, rangeSheetMissing, workbook, activeSheetIdx, evaluator]);
 

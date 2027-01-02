@@ -525,6 +525,8 @@ export interface SheetDataValidation {
   strict?: boolean;
   /** Implicit `true` (celula goală e permisă). */
   allowBlank?: boolean;
+  /** Zona spre care duce numele definit din `source` (`Orase` → `'2026'!$A$1:$A$3`), citită din fișier. */
+  resolved?: string;
 }
 
 export interface SheetTabData {

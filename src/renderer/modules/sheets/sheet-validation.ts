@@ -115,28 +115,34 @@ export function parseValidationRangeRef(input: string): ParsedValidationRange | 
   return { sheetName, startRow, startCol, endRow, endCol, canonicalRef };
 }
 
-/** Returnează lista de opțiuni afișate în dropdown pentru o regulă, rezolvând eventualul interval de celule. */
+/** Câte celule dintr-un interval ajung în meniul listei. */
+const MAX_MENU_CELLS = 1000;
+
+/**
+ * Returnează opțiunile unei reguli, rezolvând eventualul interval de celule. `null` = nu se pot afla aici
+ * (o formulă ca `INDIRECT`, un nume care nu e o zonă, o foaie lipsă): nu înseamnă că lista e goală.
+ */
 export function resolveValidationOptions(
   validation: SheetDataValidation,
   workbook: SheetWorkbook,
   activeSheetIdx: number,
   evaluator: WorkbookEvaluator,
-): string[] {
+  maxCells = MAX_MENU_CELLS,
+): string[] | null {
   if (validation.source.kind === 'list') {
     return validation.source.items;
   }
-  const parsed = parseValidationRangeRef(validation.source.ref);
-  if (!parsed) return [];
+  const parsed = parseValidationRangeRef(validation.source.ref) ?? parseValidationRangeRef(validation.resolved ?? '');
+  if (!parsed) return null;
   const targetIdx = parsed.sheetName
     ? workbook.sheets.findIndex((s) => s.name.toLowerCase() === parsed.sheetName!.toLowerCase())
     : activeSheetIdx;
-  if (targetIdx < 0 || targetIdx >= workbook.sheets.length) return [];
+  if (targetIdx < 0 || targetIdx >= workbook.sheets.length) return null;
 
   const targetSheet = workbook.sheets[targetIdx];
   const evaluated = evaluator(targetIdx);
   const options: string[] = [];
   // Evităm să iterăm milioane de celule pe un interval accidental imens.
-  const maxCells = 1000;
   let seen = 0;
   for (let r = parsed.startRow; r <= parsed.endRow && seen < maxCells; r++) {
     for (let c = parsed.startCol; c <= parsed.endCol && seen < maxCells; c++) {
@@ -159,9 +165,10 @@ export function resolveValidationOptions(
 export function isValidationValueAllowed(
   raw: string,
   validation: SheetDataValidation,
-  options: string[],
+  options: string[] | null,
 ): boolean {
-  if (validation.strict === false) return true;
+  // Ce nu putem citi nu blocăm: altfel am respinge și valorile bune.
+  if (validation.strict === false || options === null) return true;
   if (raw.trim() === '' && validation.allowBlank !== false) return true;
   if (raw.startsWith('=')) return true;
   const needle = raw.trim().toLowerCase();
@@ -281,6 +288,17 @@ function shiftRangeForOp(
   return { ...r, startCol, endCol };
 }
 
+/** Trece intervalul listei și zona numelui definit prin `change`; aceeași regulă dacă nu s-a schimbat nimic. */
+function mapRefs(rule: SheetDataValidation, change: (ref: string) => string): SheetDataValidation {
+  if (rule.source.kind !== 'range') return rule;
+  const ref = change(rule.source.ref);
+  const resolved = rule.resolved === undefined ? undefined : change(rule.resolved);
+  if (ref === rule.source.ref && resolved === rule.resolved) return rule;
+  const next: SheetDataValidation = { ...rule, source: { kind: 'range', ref } };
+  if (resolved !== undefined) next.resolved = resolved;
+  return next;
+}
+
 /** Ajustează zonele și referințele de interval ale listelor derulante după o inserare/ștergere de rânduri sau coloane. */
 export function adjustValidationsForStructureChange(
   validations: SheetDataValidation[] | undefined,
@@ -315,19 +333,16 @@ export function adjustValidationsForStructureChange(
       ranges = shifted;
     }
 
-    let source = rule.source;
-    if (source.kind === 'range') {
-      const adjusted = adjustFormulaForStructureChangeIn(`=${source.ref}`, op, {
+    const shift = (ref: string): string => {
+      const adjusted = adjustFormulaForStructureChangeIn(`=${ref}`, op, {
         formulaSheetName,
         changedSheetName,
       });
-      const stripped = adjusted.startsWith('=') ? adjusted.slice(1) : adjusted;
-      if (stripped !== source.ref) {
-        source = { kind: 'range', ref: stripped };
-        changed = true;
-      }
-    }
-    next.push({ ...rule, ranges, source });
+      return adjusted.startsWith('=') ? adjusted.slice(1) : adjusted;
+    };
+    const moved = mapRefs(rule, shift);
+    if (moved !== rule) changed = true;
+    next.push({ ...moved, ranges });
   }
   if (!changed) return validations;
   return next.length > 0 ? next : undefined;
@@ -341,12 +356,12 @@ export function renameSheetsInValidations(
   if (!validations?.length || renames.size === 0) return validations;
   let changed = false;
   const next = validations.map((rule) => {
-    if (rule.source.kind !== 'range') return rule;
-    const renamed = renameSheetsInFormulas(`=${rule.source.ref}`, renames);
-    const stripped = renamed.startsWith('=') ? renamed.slice(1) : renamed;
-    if (stripped === rule.source.ref) return rule;
-    changed = true;
-    return { ...rule, source: { kind: 'range' as const, ref: stripped } };
+    const renamed = mapRefs(rule, (ref) => {
+      const formula = renameSheetsInFormulas(`=${ref}`, renames);
+      return formula.startsWith('=') ? formula.slice(1) : formula;
+    });
+    if (renamed !== rule) changed = true;
+    return renamed;
   });
   return changed ? next : validations;
 }

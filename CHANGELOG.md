@@ -1,5 +1,15 @@
 # Istoric modificări (Changelog)
 
+## [1.0.6] — 2027-01-02
+
+Listele derulante din fișierele făcute în Excel, verificate și în Excel.
+
+- Listele luate de pe altă foaie sau dintr-un nume definit își arată opțiunile. Cele făcute cu o formulă, de exemplu `INDIRECT`, acceptă orice valoare.
+- Când o valoare nu e în listă, mesajul rămâne pe ecran. Înainte, textul dispărea fără explicație.
+- Listele cu alerta de eroare oprită în Excel acceptă orice text.
+- Când adaugi, schimbi sau ștergi o listă, celelalte își păstrează mesajele de ajutor și de eroare și stilul alertei.
+- Într-o listă lungă, luată dintr-un interval, sunt acceptate și valorile de după primele 1000.
+
 ## [1.0.5] — 2027-01-02
 
 - Tabel: un singur caracter scris într-o celulă ascunsă, urmat de Enter, nu se mai pierde.

@@ -142,4 +142,41 @@ describe('sheet-validation', () => {
       ref: "'Opțiuni noi'!$A$1:$A$3",
     });
   });
+
+  it('listele din nume definite: arată opțiunile, urmează zona mutată, iar ce nu se poate citi nu blochează', () => {
+    const wb: SheetWorkbook = {
+      title: 'Test.xlsx',
+      sheets: [
+        { id: 's1', name: 'Date', cells: {} },
+        { id: 's2', name: '2026', cells: { '0,0': { raw: 'Cluj' }, '1,0': { raw: 'Iași' } } },
+      ],
+    };
+    const evaluator = createWorkbookEvaluator(wb.sheets);
+    const ranges = [{ startRow: 0, startCol: 0, endRow: 4, endCol: 0 }];
+    const named = { ranges, source: { kind: 'range' as const, ref: 'Orase' }, resolved: "'2026'!$A$1:$A$2" };
+    const options = resolveValidationOptions(named, wb, 0, evaluator);
+    expect(options).toEqual(['Cluj', 'Iași']);
+    expect(isValidationValueAllowed('Iași', named, options)).toBe(true);
+    expect(isValidationValueAllowed('Xyz', named, options)).toBe(false);
+
+    for (const ref of ['Necunoscut', 'INDIRECT($B$1)', 'Lipsa!$A$1:$A$2']) {
+      const rule = { ranges, source: { kind: 'range' as const, ref } };
+      const unknown = resolveValidationOptions(rule, wb, 0, evaluator);
+      expect(unknown, ref).toBeNull();
+      expect(isValidationValueAllowed('orice', rule, unknown), ref).toBe(true);
+    }
+
+    const renamed = renameSheetsInValidations([named], new Map([['2026', 'Liste']]));
+    expect(renamed?.[0].source).toEqual({ kind: 'range', ref: 'Orase' });
+    expect(renamed?.[0].resolved).toBe('Liste!$A$1:$A$2');
+  });
+
+  it('o listă mai lungă decât meniul acceptă și valorile de la coadă', () => {
+    const cells = Object.fromEntries(Array.from({ length: 1500 }, (_, r) => [`${r},1`, { raw: `v${r}` }]));
+    const wb: SheetWorkbook = { title: 'Test.xlsx', sheets: [{ id: 's1', name: 'Date', cells }] };
+    const rule = { ranges: [], source: { kind: 'range' as const, ref: '$B$1:$B$1500' } };
+    const evaluator = createWorkbookEvaluator(wb.sheets);
+    expect(resolveValidationOptions(rule, wb, 0, evaluator)).toHaveLength(1000);
+    expect(isValidationValueAllowed('v1400', rule, resolveValidationOptions(rule, wb, 0, evaluator, 200_000))).toBe(true);
+  });
 });

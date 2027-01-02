@@ -11615,3 +11615,83 @@ test('Tabel: clic dreapta pe un cuvânt greșit, în celula editată și în bar
     await closeApp(app, tmpDir);
   }
 });
+
+test('Tabel: listele derulante făcute în Excel arată opțiunile, explică refuzul și își păstrează mesajele la salvare', async () => {
+  const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const pkg = 'http://schemas.openxmlformats.org/package/2006';
+  const kind = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
+  const text = (ref: string, value: string) => `<c r="${ref}" t="inlineStr"><is><t>${value}</t></is></c>`;
+  const first =
+    '<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" error="Doar Da sau Nu" prompt="Alege din listă" sqref="A1:A5"><formula1>"Da,Nu"</formula1></dataValidation>';
+  const zip = new JSZip();
+  zip.file('[Content_Types].xml', `<Types xmlns="${pkg}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="${kind}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${kind}.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="${kind}.worksheet+xml"/></Types>`);
+  zip.file('_rels/.rels', `<Relationships xmlns="${pkg}/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  zip.file('xl/_rels/workbook.xml.rels', `<Relationships xmlns="${pkg}/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/worksheet" Target="worksheets/sheet2.xml"/></Relationships>`);
+  zip.file('xl/workbook.xml', `<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="Date" sheetId="1" r:id="rId1"/><sheet name="2026" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="Orase">'2026'!$A$1:$A$2</definedName></definedNames></workbook>`);
+  zip.file('xl/worksheets/sheet2.xml', `<worksheet xmlns="${main}"><sheetData><row r="1">${text('A1', 'Cluj')}</row><row r="2">${text('A2', 'Iași')}</row></sheetData></worksheet>`);
+  zip.file('xl/worksheets/sheet1.xml', `<worksheet xmlns="${main}"><sheetData><row r="1">${text('A1', 'Da')}</row></sheetData><dataValidations count="4">${first}<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="B1:B5"><formula1>Orase</formula1></dataValidation><dataValidation type="list" allowBlank="1" sqref="D1:D5"><formula1>"Roșu,Verde"</formula1></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="E1:E5"><formula1>INDIRECT($H$1)</formula1></dataValidation></dataValidations><extLst><ext uri="{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:dataValidations count="1" xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main"><x14:dataValidation type="list" allowBlank="1" showErrorMessage="1"><x14:formula1><xm:f>'2026'!$A$1:$A$2</xm:f></x14:formula1><xm:sqref>C1:C5</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst></worksheet>`);
+
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'patrufoi-liste-excel-'));
+  const file = path.join(workDir, 'liste.xlsx');
+  fs.writeFileSync(file, await zip.generateAsync({ type: 'nodebuffer' }));
+  const { app, page, tmpDir } = await launchApp([file]);
+  try {
+    const cell = (row: number, col: number) => page.getByTestId(`pf-sheet-cell-${row}-${col}`);
+    const notice = page.getByTestId('pf-sheet-structure-notice');
+    const menu = page.getByTestId('pf-cell-dropdown-menu');
+    await expect(cell(0, 0)).toHaveText('Da');
+
+    // Numele definit și lista de pe altă foaie arată aceleași orașe.
+    for (const col of [1, 2]) {
+      await cell(0, col).click();
+      await page.getByTestId('pf-cell-dropdown-btn').click();
+      await expect(menu).toContainText('Cluj');
+      await page.getByTestId('pf-cell-dropdown-option-1').click();
+      await expect(cell(0, col)).toContainText('Iași');
+    }
+
+    // O valoare din afara listei e refuzată, iar mesajul rămâne pe ecran: cu Enter, cu clic și din bară.
+    for (const how of ['Enter', 'clic', 'bară']) {
+      await cell(1, 0).click();
+      await expect(notice).toHaveCount(0);
+      if (how === 'bară') await page.getByTestId('pf-formula-input').click();
+      await page.keyboard.type('Poate');
+      if (how === 'clic') await cell(6, 6).click();
+      else await page.keyboard.press('Enter');
+      await expect(notice).toContainText('Valoarea nu este în listă');
+      await expect(cell(1, 0)).toHaveText('');
+      await cell(7, 7).click();
+      await expect(notice).toHaveCount(0);
+    }
+
+    // Alerta oprită în Excel și lista pe care nu o putem citi nu blochează.
+    for (const col of [3, 4]) {
+      await cell(0, col).click();
+      await page.keyboard.type('Altceva');
+      await page.keyboard.press('Enter');
+      await expect(cell(0, col)).toHaveText('Altceva');
+    }
+    await cell(0, 4).click();
+    await page.getByTestId('pf-cell-dropdown-btn').click();
+    await expect(menu).toContainText('Poți scrie orice valoare');
+    await page.keyboard.press('Escape');
+
+    // O listă nouă lasă listele din Excel cum erau.
+    await cell(0, 9).click();
+    await page.getByTestId('pf-sheet-validation-btn').click();
+    await page.getByTestId('pf-validation-list-input').fill('Mic, Mare');
+    await page.getByTestId('pf-validation-apply-btn').click();
+    await page.keyboard.press('Control+s');
+    const sheet = async () =>
+      (await JSZip.loadAsync(fs.readFileSync(file))).file('xl/worksheets/sheet1.xml')!.async('string');
+    await expect.poll(async () => (await sheet().catch(() => '')).includes('"Mic,Mare"'), { timeout: 15_000 }).toBe(true);
+    const saved = await sheet();
+    expect(saved).toContain(first);
+    expect(saved).toContain('<xm:sqref>C1:C5</xm:sqref>');
+    expect(saved).toContain('<dataValidation type="list" allowBlank="1" sqref="D1:D5">');
+  } finally {
+    await closeApp(app, tmpDir);
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+});

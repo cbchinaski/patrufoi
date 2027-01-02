@@ -830,6 +830,18 @@ fn patch_merges(
     })
 }
 
+fn sqref_text(ranges: &[SheetMergeRange]) -> String {
+    let one = |r: &SheetMergeRange| {
+        let a = cell_name((r.start_row, r.start_col));
+        if r.start_row == r.end_row && r.start_col == r.end_col {
+            a
+        } else {
+            format!("{a}:{}", cell_name((r.end_row, r.end_col)))
+        }
+    };
+    ranges.iter().map(one).collect::<Vec<_>>().join(" ")
+}
+
 fn format_validation_xml(prefix: &str, v: &SheetDataValidation) -> Option<String> {
     if v.ranges.is_empty() {
         return None;
@@ -853,19 +865,7 @@ fn format_validation_xml(prefix: &str, v: &SheetDataValidation) -> Option<String
             trimmed.to_string()
         }
     };
-    let sqref: String = v
-        .ranges
-        .iter()
-        .map(|r| {
-            let a = cell_name((r.start_row, r.start_col));
-            if r.start_row == r.end_row && r.start_col == r.end_col {
-                a
-            } else {
-                format!("{a}:{}", cell_name((r.end_row, r.end_col)))
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ");
+    let sqref = sqref_text(&v.ranges);
     let allow_blank = if v.allow_blank == Some(false) { "0" } else { "1" };
     let error_style = if v.strict == Some(false) { " errorStyle=\"information\"" } else { "" };
     let child = format!("{prefix}dataValidation");
@@ -876,35 +876,145 @@ fn format_validation_xml(prefix: &str, v: &SheetDataValidation) -> Option<String
     ))
 }
 
-fn patch_validations(doc: &Doc, prefix: &str, model: &SheetTabData) -> Result<Edit, String> {
-    let name = format!("{prefix}dataValidations");
-    let child = format!("{prefix}dataValidation");
-    let node = doc.root.child(&name);
-    let mut items = String::new();
-    let mut count = 0usize;
-    if let Some(node) = node {
-        if !doc.only_elements(node) || node.children.iter().any(|c| c.name != child) {
-            return Err("<dataValidations> neașteptat".into());
+fn local_name(node: &Node) -> &str {
+    node.name.rsplit(':').next().unwrap_or(&node.name)
+}
+
+/// O listă derulantă din fișier, recunoscută la fel ca la citire.
+struct OldList<'a> {
+    node: &'a Node,
+    ranges: Vec<SheetMergeRange>,
+    source: SheetDataValidationSource,
+    strict: bool,
+    allow_blank: bool,
+}
+
+fn old_list<'a>(doc: &Doc, node: &'a Node) -> Option<OldList<'a>> {
+    let on = |name: &str| matches!(doc.attr(node, name).as_deref(), Some("1") | Some("true"));
+    if doc.attr(node, "type").as_deref() != Some("list") || on("showDropDown") {
+        return None;
+    }
+    let child = |name: &str| node.children.iter().find(|c| local_name(c) == name);
+    let formula = child("formula1").map(|f| doc.text_of(f.children.first().unwrap_or(f)))?;
+    let sqref = doc.attr(node, "sqref").or_else(|| child("sqref").map(|n| doc.text_of(n)))?;
+    let ranges = xlsx_ops::parse_sqref_ranges(&sqref);
+    if ranges.is_empty() {
+        return None;
+    }
+    let style = doc.attr(node, "errorStyle");
+    Some(OldList {
+        node,
+        ranges,
+        source: xlsx_ops::parse_dv_formula1(&formula)?,
+        strict: on("showErrorMessage") && !matches!(style.as_deref(), Some("information") | Some("warning")),
+        allow_blank: !matches!(doc.attr(node, "allowBlank").as_deref(), Some("0") | Some("false")),
+    })
+}
+
+fn same_source(a: &SheetDataValidationSource, b: &SheetDataValidationSource) -> bool {
+    use SheetDataValidationSource::Range;
+    match (a, b) {
+        // `'2026'!$A$1` și `2026!$A$1` sunt aceeași zonă.
+        (Range { range_ref: a }, Range { range_ref: b }) => {
+            a.replace('\'', "").to_lowercase() == b.replace('\'', "").to_lowercase()
         }
-        for dv in &node.children {
-            let is_list = doc.attr(dv, "type").as_deref() == Some("list");
-            let hide_dropdown = matches!(doc.attr(dv, "showDropDown").as_deref(), Some("1") | Some("true"));
-            // Păstrăm neschimbate validările care nu sunt liste derulante (număr, dată, formulă etc.).
-            if !is_list || hide_dropdown {
-                items.push_str(doc.raw(dv));
-                count += 1;
+        _ => a == b,
+    }
+}
+
+/// Pentru fiecare listă din model, cea din fișier din care vine: aceeași regulă, pe aceeași zonă sau pe una atinsă.
+fn match_lists(old: &[OldList], rules: &[SheetDataValidation]) -> Vec<Option<usize>> {
+    let rects = |ranges: &[SheetMergeRange]| -> Vec<Rect> {
+        let mut all: Vec<Rect> = ranges.iter().map(|r| (r.start_row, r.start_col, r.end_row, r.end_col)).collect();
+        all.sort_unstable();
+        all
+    };
+    let mut taken = vec![false; old.len()];
+    let mut found = vec![None; rules.len()];
+    for exact in [true, false] {
+        for (rule, slot) in rules.iter().zip(&mut found) {
+            if slot.is_some() {
+                continue;
+            }
+            let wanted = rects(&rule.ranges);
+            let hit = old.iter().enumerate().position(|(i, o)| {
+                let had = rects(&o.ranges);
+                !taken[i]
+                    && same_source(&o.source, &rule.source)
+                    && o.strict == (rule.strict != Some(false))
+                    && o.allow_blank == (rule.allow_blank != Some(false))
+                    && if exact { had == wanted } else { had.iter().any(|a| wanted.iter().any(|b| overlaps(*a, *b))) }
+            });
+            if let Some(i) = hit {
+                taken[i] = true;
+                *slot = Some(i);
             }
         }
     }
-    for v in model.validations.as_deref().unwrap_or(&[]) {
-        if let Some(xml) = format_validation_xml(prefix, v) {
+    found
+}
+
+/// Listele neatinse rămân elementele din fișier, cu mesajele și stilul lor; la cele tăiate se schimbă doar zona.
+fn patch_validations(doc: &Doc, prefix: &str, model: &SheetTabData) -> Result<Vec<Edit>, String> {
+    let name = format!("{prefix}dataValidations");
+    let main = doc.root.child(&name);
+    // Listele spre altă foaie, scrise de Excel: `<extLst><ext><x14:dataValidations>`.
+    let ext_list = doc.root.child(&format!("{prefix}extLst"));
+    let extended: Vec<(&Node, &Node)> = ext_list
+        .iter()
+        .flat_map(|list| &list.children)
+        .filter_map(|ext| ext.children.iter().find(|c| local_name(c) == "dataValidations").map(|found| (ext, found)))
+        .collect();
+    for node in main.into_iter().chain(extended.iter().map(|e| e.1)) {
+        if !doc.only_elements(node) || node.children.iter().any(|c| local_name(c) != "dataValidation") {
+            return Err("<dataValidations> neașteptat".into());
+        }
+    }
+    let old: Vec<OldList> = main
+        .into_iter()
+        .chain(extended.iter().map(|e| e.1))
+        .flat_map(|n| &n.children)
+        .filter_map(|n| old_list(doc, n))
+        .collect();
+    let rules = model.validations.as_deref().unwrap_or(&[]);
+    let matched = match_lists(&old, rules);
+    // `None` = regula nu e o listă și rămâne; `Some(None)` = lista a fost scoasă.
+    let fate = |node: &Node| -> Option<Option<&SheetDataValidation>> {
+        let i = old.iter().position(|o| o.node.start == node.start)?;
+        Some(matched.iter().position(|m| *m == Some(i)).map(|at| &rules[at]))
+    };
+    let moved = |node: &Node, rule: &SheetDataValidation| {
+        old.iter().any(|o| o.node.start == node.start && o.ranges != rule.ranges)
+    };
+
+    let mut edits = Vec::new();
+    let mut items = String::new();
+    let mut count = 0usize;
+    for dv in main.into_iter().flat_map(|n| &n.children) {
+        match fate(dv) {
+            Some(None) => continue,
+            Some(Some(rule)) if moved(dv, rule) => {
+                items.push_str(&set_attr(doc.start_tag(dv), "sqref", Some(&sqref_text(&rule.ranges))));
+                items.push_str(&doc.text[dv.inner_start..dv.end]);
+            }
+            _ => items.push_str(doc.raw(dv)),
+        }
+        count += 1;
+    }
+    for (rule, _) in rules.iter().zip(&matched).filter(|(_, m)| m.is_none()) {
+        if let Some(xml) = format_validation_xml(prefix, rule) {
             items.push_str(&xml);
             count += 1;
         }
     }
-    let xml = if count == 0 { String::new() } else { format!("<{name} count=\"{count}\">{items}</{name}>") };
-    Ok(match node {
-        Some(node) => Edit::replace(node, xml),
+    let count_text = count.to_string();
+    match main {
+        Some(node) if count == 0 => edits.push(Edit::replace(node, String::new())),
+        Some(node) => {
+            let tag = open_tag(&set_attr(doc.start_tag(node), "count", Some(&count_text)));
+            edits.push(Edit::replace(node, format!("{tag}{items}</{name}>")));
+        }
+        None if count == 0 => {}
         None => {
             let at = doc
                 .root
@@ -915,9 +1025,38 @@ fn patch_validations(doc: &Doc, prefix: &str, model: &SheetTabData) -> Result<Ed
                     AFTER_VALIDATIONS.contains(&local) || matches!(local, "webPublishItems" | "tableParts" | "extLst")
                 })
                 .map_or(doc.root.inner_end, |c| c.start);
-            Edit::insert(at, xml)
+            edits.push(Edit::insert(at, format!("<{name} count=\"{count}\">{items}</{name}>")));
         }
-    })
+    }
+
+    for (ext, node) in extended {
+        let gone: Vec<&Node> = node.children.iter().filter(|dv| matches!(fate(dv), Some(None))).collect();
+        if !gone.is_empty() && gone.len() == node.children.len() {
+            // Un `<ext>` sau un `<extLst>` rămas gol nu e permis.
+            let whole = match ext_list {
+                Some(list) if ext.children.len() == 1 && list.children.len() == 1 => list,
+                _ if ext.children.len() == 1 => ext,
+                _ => node,
+            };
+            edits.push(Edit::replace(whole, String::new()));
+            continue;
+        }
+        if !gone.is_empty() {
+            let left = (node.children.len() - gone.len()).to_string();
+            edits.push(Edit::start_tag(node, set_attr(doc.start_tag(node), "count", Some(&left))));
+        }
+        for dv in &node.children {
+            match fate(dv) {
+                Some(None) => edits.push(Edit::replace(dv, String::new())),
+                Some(Some(rule)) if moved(dv, rule) => {
+                    let sqref = dv.children.iter().find(|c| local_name(c) == "sqref").ok_or("listă fără zonă")?;
+                    edits.push(Edit { start: sqref.inner_start, end: sqref.inner_end, text: sqref_text(&rule.ranges) });
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(edits)
 }
 
 /// Are formulă sau valoare care nu e doar un text gol.
@@ -1268,7 +1407,7 @@ fn patch_sheet(
         edits.push(patch_merges(doc, &p, base, model, &blocked)?);
     }
     if diff.validations {
-        edits.push(patch_validations(doc, &p, model)?);
+        edits.extend(patch_validations(doc, &p, model)?);
     }
     Ok((doc.apply(edits)?, expected))
 }
