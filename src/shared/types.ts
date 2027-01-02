@@ -513,6 +513,20 @@ export interface SheetPivot {
 /** Interval închis de rânduri sau coloane, numărate de la 0. */
 export type SheetSpan = [number, number];
 
+export type SheetDataValidationSource =
+  | { kind: 'list'; items: string[] }
+  | { kind: 'range'; ref: string };
+
+/** Listă derulantă (`dataValidation type="list"`) aplicată uneia sau mai multor zone. */
+export interface SheetDataValidation {
+  ranges: SheetMergeRange[];
+  source: SheetDataValidationSource;
+  /** Implicit `true` (blochează alte valori); `false` = permite și text liber. */
+  strict?: boolean;
+  /** Implicit `true` (celula goală e permisă). */
+  allowBlank?: boolean;
+}
+
 export interface SheetTabData {
   id: string;
   name: string;
@@ -529,6 +543,9 @@ export interface SheetTabData {
   /** Rândurile de date ale filtrelor cu criterii din fișier: ce e ascuns aici a ascuns filtrul. */
   filterRows?: SheetSpan[];
   merges?: SheetMergeRange[];
+  validations?: SheetDataValidation[];
+  /** Listele derulante au fost modificate de om (pentru peticire după restructurare). */
+  validationsEdited?: true;
   charts?: SheetChart[];
   pivots?: SheetPivot[];
   csvDelimiter?: ',' | ';' | '\t';

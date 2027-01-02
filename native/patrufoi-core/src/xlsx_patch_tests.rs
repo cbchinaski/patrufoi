@@ -718,6 +718,39 @@ fn a_worksheet_the_reader_fails_on_is_marked_and_a_chart_sheet_is_not() {
     assert_eq!(sheet, part_of(&parts, "xl/worksheets/sheet2.xml"));
 }
 
+#[test]
+fn patch_adds_and_updates_list_validations_keeping_other_rules() {
+    let mut parts = fixture();
+    with(
+        &mut parts,
+        "xl/worksheets/sheet1.xml",
+        "</sheetData>",
+        r#"</sheetData><dataValidations count="1"><dataValidation type="whole" operator="between" sqref="D1:D5"><formula1>1</formula1><formula2>10</formula2></dataValidation></dataValidations>"#,
+    );
+    let mut case = Case::new("validari-patch", &parts);
+    case.model["sheets"][0]["validations"] = json!([
+        {
+            "ranges": [{ "startRow": 1, "startCol": 1, "endRow": 3, "endCol": 1 }],
+            "source": { "kind": "list", "items": ["Da", "Nu"] }
+        },
+        {
+            "ranges": [{ "startRow": 1, "startCol": 2, "endRow": 3, "endCol": 2 }],
+            "source": { "kind": "range", "ref": "$E$1:$E$3" },
+            "strict": false
+        }
+    ]);
+    let patched = case.patched();
+    let sheet_xml = patched.get("xl/worksheets/sheet1.xml");
+    // Regula `type="whole"` originală rămâne intactă, iar listele noi sunt scrise în `<dataValidations>`.
+    assert!(sheet_xml.contains(r#"type="whole""#), "{sheet_xml}");
+    assert!(sheet_xml.contains(r#"count="3""#), "{sheet_xml}");
+    assert!(sheet_xml.contains(r#"sqref="B2:B4""#), "{sheet_xml}");
+    assert!(sheet_xml.contains(r#"errorStyle="information""#), "{sheet_xml}");
+    let read = xlsx_ops::xlsx_read(patched.0.to_str().unwrap()).unwrap();
+    let dvs = read.sheets[0].validations.as_ref().expect("validations after patch");
+    assert_eq!(dvs.len(), 2);
+}
+
 #[path = "xlsx_restruct_tests.rs"]
 mod restruct;
 

@@ -5,6 +5,7 @@ import type {
   SheetWorkbook,
 } from '@shared/types';
 import { adjustChartsForStructureChange } from './sheet-charts';
+import { adjustValidationsForStructureChange } from './sheet-validation';
 import { isFormulaErrorValue } from './formula-errors';
 import { shiftRowHeights } from './sheet-rows';
 import {
@@ -550,6 +551,15 @@ export function applyStructureChange(sheet: SheetTabData, op: StructureOp): Shee
     EXCEL_MAX_COLS,
   );
 
+  const nextValidations = adjustValidationsForStructureChange(
+    sheet.validations,
+    sheet.name,
+    sheet.name,
+    op,
+    EXCEL_MAX_ROWS,
+    EXCEL_MAX_COLS,
+  );
+
   return {
     ...withStructureOp(sheet, op),
     cells: nextCells,
@@ -557,6 +567,7 @@ export function applyStructureChange(sheet: SheetTabData, op: StructureOp): Shee
     ...(nextRowHeights !== undefined ? { rowHeights: nextRowHeights } : {}),
     ...shiftHidden(sheet, op.axis, op.kind, op.index, op.count),
     ...(nextMerges !== undefined ? { merges: nextMerges } : {}),
+    ...(nextValidations !== undefined ? { validations: nextValidations } : {}),
     ...(nextCharts !== undefined ? { charts: nextCharts } : {}),
   };
 }
@@ -594,12 +605,22 @@ export function applyStructureChangeToWorkbook(
       EXCEL_MAX_ROWS,
       EXCEL_MAX_COLS,
     );
+    const nextValidations = adjustValidationsForStructureChange(
+      sheet.validations,
+      sheet.name,
+      changedSheetName,
+      op,
+      EXCEL_MAX_ROWS,
+      EXCEL_MAX_COLS,
+    );
     const chartsChanged = nextCharts !== sheet.charts;
-    if (!anyChanged && !chartsChanged) return sheet;
+    const validationsChanged = nextValidations !== sheet.validations;
+    if (!anyChanged && !chartsChanged && !validationsChanged) return sheet;
     return {
       ...sheet,
       cells: anyChanged ? nextCells : sheet.cells,
       ...(chartsChanged ? { charts: nextCharts } : {}),
+      ...(validationsChanged ? { validations: nextValidations } : {}),
     };
   });
   return moved.map((sheet, idx) => {

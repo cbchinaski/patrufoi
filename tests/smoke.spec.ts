@@ -11364,3 +11364,254 @@ test('Scriitor .txt: „Deschide” trece de la Word la text și înapoi, iar co
     fs.rmSync(workDir, { recursive: true, force: true });
   }
 });
+
+test('Tabel: listă derulantă manuală și din interval, blocare valori și păstrare în .xlsx', async () => {
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'patrufoi-sheet-dv-'));
+  const xlsxPath = path.join(workDir, 'liste.xlsx');
+  const { app, page, tmpDir } = await launchApp();
+  try {
+    await page.getByRole('button', { name: /Tabel/ }).click();
+    await expect(page.getByTestId('pf-sheets-workspace')).toBeVisible();
+
+    // Populăm F1:F2 pentru o listă din interval.
+    await page.getByTestId('pf-sheet-cell-0-5').click();
+    await page.keyboard.type('Roșu');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Verde');
+    await page.keyboard.press('Enter');
+
+    // Aplicăm listă manuală strictă pe A1.
+    await page.getByTestId('pf-sheet-cell-0-0').click();
+    await page.getByTestId('pf-sheet-validation-btn').click();
+    await expect(page.getByTestId('pf-validation-modal')).toBeVisible();
+    await page.getByTestId('pf-validation-list-input').fill('Da, Nu, În curs');
+    await page.getByTestId('pf-validation-apply-btn').click();
+    await expect(page.getByTestId('pf-validation-modal')).toBeHidden();
+
+    // Deschidem dropdown-ul din celula A1 și alegem „În curs”.
+    await expect(page.getByTestId('pf-cell-dropdown-btn')).toBeVisible();
+    await page.getByTestId('pf-cell-dropdown-btn').click();
+    await expect(page.getByTestId('pf-cell-dropdown-menu')).toBeVisible();
+    await page.getByTestId('pf-cell-dropdown-option-2').click();
+    await expect(page.getByTestId('pf-sheet-cell-0-0')).toContainText('În curs');
+
+    // Încercăm o valoare care nu e în listă -> trebuie respinsă.
+    await page.getByTestId('pf-formula-input').fill('Altceva');
+    await page.getByTestId('pf-formula-input').press('Enter');
+    await expect(page.getByTestId('pf-sheet-cell-0-0')).toContainText('În curs');
+
+    // Aplicăm listă din interval ($F$1:$F$2) pe B1.
+    await page.getByTestId('pf-sheet-cell-0-1').click();
+    await page.getByTestId('pf-sheet-validation-btn').click();
+    await page.getByTestId('pf-validation-kind-range').click();
+    await page.getByTestId('pf-validation-range-input').fill('F1:F2');
+    await page.getByTestId('pf-validation-apply-btn').click();
+    await page.getByTestId('pf-cell-dropdown-btn').click();
+    await page.getByTestId('pf-cell-dropdown-option-1').click();
+    await expect(page.getByTestId('pf-sheet-cell-0-1')).toContainText('Verde');
+
+    // Salvăm în .xlsx și redeschidem ca să verificăm persistența.
+    await mockSaveDialog(app, [xlsxPath]);
+    await page.keyboard.press('Control+s');
+    await expect.poll(() => fs.existsSync(xlsxPath), { timeout: 15_000 }).toBe(true);
+
+    const reopened = await launchApp([xlsxPath]);
+    try {
+      await expect(reopened.page.getByTestId('pf-sheets-workspace')).toBeVisible();
+      await reopened.page.getByTestId('pf-sheet-cell-0-0').click();
+      await expect(reopened.page.getByTestId('pf-cell-dropdown-btn')).toBeVisible();
+      await reopened.page.getByTestId('pf-cell-dropdown-btn').click();
+      await expect(reopened.page.getByTestId('pf-cell-dropdown-menu')).toContainText('În curs');
+
+      await reopened.page.getByTestId('pf-sheet-cell-0-1').click();
+      await expect(reopened.page.getByTestId('pf-cell-dropdown-btn')).toBeVisible();
+      await reopened.page.getByTestId('pf-cell-dropdown-btn').click();
+      await expect(reopened.page.getByTestId('pf-cell-dropdown-menu')).toContainText('Roșu');
+    } finally {
+      await closeApp(reopened.app, reopened.tmpDir);
+    }
+  } finally {
+    await closeApp(app, tmpDir);
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test('Tabel: editarea și lipirea (inline și bara de formule) nu se pierd la clic pe altă celulă', async () => {
+  const { app, page, tmpDir } = await launchApp();
+  try {
+    await page.getByRole('button', { name: /Tabel/ }).click();
+    await expect(page.getByTestId('pf-sheets-workspace')).toBeVisible();
+
+    // 1. Editare inline (dublu-clic) + tastare + clic în altă celulă.
+    await page.getByTestId('pf-sheet-cell-0-0').dblclick();
+    await expect(page.getByTestId('pf-cell-inline-input')).toBeVisible();
+    await page.keyboard.type('Scris inline');
+    await page.getByTestId('pf-sheet-cell-0-1').click();
+    await expect(page.getByTestId('pf-sheet-cell-0-0')).toHaveText('Scris inline');
+
+    // 2. Editare inline (tastare directă fără dublu-clic) + clic în altă celulă.
+    await page.getByTestId('pf-sheet-cell-1-0').click();
+    await page.keyboard.type('Direct in celula');
+    await page.getByTestId('pf-sheet-cell-1-1').click();
+    await expect(page.getByTestId('pf-sheet-cell-1-0')).toHaveText('Direct in celula');
+
+    // 3. Editare inline + copy-paste (Ctrl+V) + clic în altă celulă.
+    await app.evaluate(({ clipboard }) => clipboard.writeText('Text lipit inline'));
+    await page.getByTestId('pf-sheet-cell-2-0').dblclick();
+    await expect(page.getByTestId('pf-cell-inline-input')).toBeVisible();
+    await page.keyboard.press('Control+v');
+    await page.getByTestId('pf-sheet-cell-2-1').click();
+    await expect(page.getByTestId('pf-sheet-cell-2-0')).toHaveText('Text lipit inline');
+
+    // 4. Text lipit cu Ctrl+V pe celulă, apoi editat inline (dublu-clic) + clic în altă celulă.
+    await app.evaluate(({ clipboard }) => clipboard.writeText('Initial lipit'));
+    await page.getByTestId('pf-sheet-cell-3-0').click();
+    await page.keyboard.press('Control+v');
+    await expect(page.getByTestId('pf-sheet-cell-3-0')).toHaveText('Initial lipit');
+    await page.getByTestId('pf-sheet-cell-3-0').dblclick();
+    await expect(page.getByTestId('pf-cell-inline-input')).toBeVisible();
+    await page.keyboard.type(' + editat');
+    await page.getByTestId('pf-sheet-cell-3-1').click();
+    await expect(page.getByTestId('pf-sheet-cell-3-0')).toHaveText('Initial lipit + editat');
+
+    // 5. Bara de formule + tastare + clic în altă celulă (A5 -> B5).
+    await page.getByTestId('pf-sheet-cell-4-0').click();
+    await page.getByTestId('pf-formula-input').click();
+    await page.keyboard.type('Din bara de formule');
+    await page.getByTestId('pf-sheet-cell-4-1').click();
+    await expect(page.getByTestId('pf-sheet-cell-4-0')).toHaveText('Din bara de formule');
+    await expect(page.getByTestId('pf-sheet-cell-4-1')).toHaveText('');
+
+    // 6. Bara de formule + copy-paste (Ctrl+V) + clic în altă celulă (A6 -> B6).
+    await app.evaluate(({ clipboard }) => clipboard.writeText('Lipit in bara de formule'));
+    await page.getByTestId('pf-sheet-cell-5-0').click();
+    await page.getByTestId('pf-formula-input').click();
+    await page.keyboard.press('Control+v');
+    await page.getByTestId('pf-sheet-cell-5-1').click();
+    await expect(page.getByTestId('pf-sheet-cell-5-0')).toHaveText('Lipit in bara de formule');
+    await expect(page.getByTestId('pf-sheet-cell-5-1')).toHaveText('');
+
+    // 7. Text lipit cu Ctrl+V pe celulă, apoi editat în bara de formule + clic în altă celulă (A7 -> B7).
+    await app.evaluate(({ clipboard }) => clipboard.writeText('Baza lipita'));
+    await page.getByTestId('pf-sheet-cell-6-0').click();
+    await page.keyboard.press('Control+v');
+    await expect(page.getByTestId('pf-sheet-cell-6-0')).toHaveText('Baza lipita');
+    await page.getByTestId('pf-formula-input').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' modificat');
+    await page.getByTestId('pf-sheet-cell-6-1').click();
+    await expect(page.getByTestId('pf-sheet-cell-6-0')).toHaveText('Baza lipita modificat');
+    await expect(page.getByTestId('pf-sheet-cell-6-1')).toHaveText('');
+
+    // 8. Bara de formule + clic pe antet de coloană.
+    await page.getByTestId('pf-sheet-cell-7-0').click();
+    await page.getByTestId('pf-formula-input').click();
+    await page.keyboard.type('Inainte de antet');
+    await page.getByTestId('pf-sheet-col-header-2').click();
+    await expect(page.getByTestId('pf-sheet-cell-7-0')).toHaveText('Inainte de antet');
+
+    // 9. Bara de formule + clic pe altă foaie (tab nou).
+    await page.getByTestId('pf-add-sheet-btn').click();
+    await page.locator('button', { hasText: 'Foaia 1' }).click();
+    await page.getByTestId('pf-sheet-cell-8-0').click();
+    await page.getByTestId('pf-formula-input').click();
+    await page.keyboard.type('Inainte de schimbare foaie');
+    await page.locator('button', { hasText: 'Foaia 2' }).click();
+    await page.locator('button', { hasText: 'Foaia 1' }).click();
+    await expect(page.getByTestId('pf-sheet-cell-8-0')).toHaveText('Inainte de schimbare foaie');
+
+    // 10. Un singur Ctrl+Z după editare inline + clic pe altă celulă anulează exact acea editare (nu de două ori).
+    await page.getByTestId('pf-sheet-cell-9-0').dblclick();
+    await page.keyboard.type('Pentru undo');
+    await page.getByTestId('pf-sheet-cell-9-1').click();
+    await expect(page.getByTestId('pf-sheet-cell-9-0')).toHaveText('Pentru undo');
+    await page.keyboard.press('Control+z');
+    await expect(page.getByTestId('pf-sheet-cell-9-0')).toHaveText('');
+    await expect(page.getByTestId('pf-sheet-cell-8-0')).toHaveText('Inainte de schimbare foaie');
+  } finally {
+    await closeApp(app, tmpDir);
+  }
+});
+
+test('Tabel: ce scrii într-o celulă ascunsă se păstrează, și cu un singur caracter', async () => {
+  const { app, page, tmpDir } = await launchApp();
+  try {
+    await page.getByRole('button', { name: /Tabel/ }).click();
+    const cell = (row: number, col: number) => page.getByTestId(`pf-sheet-cell-${row}-${col}`);
+    const bar = page.getByTestId('pf-formula-input');
+
+    for (const [text, leave] of [
+      ['5', 'Enter'],
+      ['6', 'clic'],
+      ['78', 'Enter'],
+    ] as const) {
+      // Rândul se ascunde, dar selecția rămâne pe A1: se scrie în bara de formule.
+      await cell(0, 0).click();
+      await page.keyboard.press('Control+9');
+      await expect(cell(0, 0)).toHaveCount(0);
+      await page.keyboard.type(text);
+      await expect(bar).toHaveValue(text);
+      if (leave === 'Enter') await page.keyboard.press('Enter');
+      else await cell(3, 3).click();
+      await page.getByTestId('pf-sheet-select-all').click();
+      await page.keyboard.press('Control+Shift+9');
+      await expect(cell(0, 0)).toHaveText(text);
+    }
+  } finally {
+    await closeApp(app, tmpDir);
+  }
+});
+
+test('Tabel: clic dreapta pe un cuvânt greșit, în celula editată și în bara de formule, oferă corectarea', async () => {
+  const { app, page, tmpDir } = await launchApp();
+  try {
+    // Meniul nativ nu se afișează; îl reținem ca să-i citim și să-i apăsăm opțiunile.
+    await app.evaluate(({ Menu }) => {
+      Menu.prototype.popup = function () {
+        (globalThis as unknown as { pfMenu: unknown }).pfMenu = this;
+      };
+    });
+    await page.getByRole('button', { name: /Tabel/ }).click();
+    const cell = (row: number, col: number) => page.getByTestId(`pf-sheet-cell-${row}-${col}`);
+    const sheetMenu = page.getByTestId('pf-sheet-context-menu');
+
+    const correct = async (input: ReturnType<typeof cell>) => {
+      // Dicționarul verifică textul cu o mică întârziere: clicul se repetă până apar sugestiile.
+      await expect(async () => {
+        await input.click({ button: 'right', position: { x: 20, y: 12 } });
+        await expect(sheetMenu).toHaveCount(0);
+        const picked = await app.evaluate(() => {
+          type Item = { label: string; click: () => void };
+          const menu = (globalThis as unknown as { pfMenu?: { items: Item[] } }).pfMenu;
+          const item = menu?.items.find((i) => i.label === 'școala');
+          item?.click();
+          return Boolean(item);
+        });
+        expect(picked).toBe(true);
+      }).toPass({ timeout: 15_000 });
+      await expect(input).toHaveValue(/^școala/);
+    };
+
+    await cell(0, 0).dblclick();
+    await page.keyboard.type('scoala ');
+    await correct(page.getByTestId('pf-cell-inline-input'));
+    await cell(3, 3).click();
+    await expect(cell(0, 0)).toHaveText(/^școala\s*$/);
+
+    await app.evaluate(() => {
+      (globalThis as unknown as { pfMenu: unknown }).pfMenu = undefined;
+    });
+    await cell(1, 0).click();
+    await page.getByTestId('pf-formula-input').click();
+    await page.keyboard.type('scoala ');
+    await correct(page.getByTestId('pf-formula-input'));
+    await cell(3, 3).click();
+    await expect(cell(1, 0)).toHaveText(/^școala\s*$/);
+
+    // Pe o celulă care nu e în editare rămâne meniul Tabelului.
+    await cell(0, 0).click({ button: 'right' });
+    await expect(sheetMenu).toBeVisible();
+  } finally {
+    await closeApp(app, tmpDir);
+  }
+});

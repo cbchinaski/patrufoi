@@ -6,7 +6,8 @@ use crate::xlsx_patch_charts as charts;
 use crate::xlsx_hidden;
 use crate::xlsx_ops::{
     BrokenFormulas,
-    self, CellKind, SheetCellData, SheetCellStyle, SheetMergeRange, SheetTabData, SheetWorkbook,
+    self, CellKind, SheetCellData, SheetCellStyle, SheetDataValidation, SheetDataValidationSource,
+    SheetMergeRange, SheetTabData, SheetWorkbook,
 };
 use crate::xlsx_patch_formula::{self as formula, column_letters, Names};
 use crate::xlsx_patch_styles::{self as styles, Stylesheet};
@@ -70,6 +71,7 @@ struct SheetDiff {
     widths: BTreeMap<u16, Option<u32>>,
     heights: BTreeMap<u32, Option<u32>>,
     merges: bool,
+    validations: bool,
     hidden_rows: bool,
     hidden_cols: bool,
 }
@@ -77,7 +79,7 @@ struct SheetDiff {
 impl SheetDiff {
     fn is_empty(&self) -> bool {
         self.cells.is_empty() && self.widths.is_empty() && self.heights.is_empty() && !self.merges
-            && !self.hides()
+            && !self.validations && !self.hides()
     }
 
     fn hides(&self) -> bool {
@@ -201,6 +203,7 @@ fn diff_sheet(base: &SheetTabData, model: &SheetTabData) -> Result<SheetDiff, St
     }
     let set = |s: &SheetTabData| merge_list(&s.merges).into_iter().collect::<BTreeSet<_>>();
     diff.merges = set(base) != set(model);
+    diff.validations = base.validations.as_deref().unwrap_or(&[]) != model.validations.as_deref().unwrap_or(&[]);
     let (was, now) = (&base.hidden, &model.hidden);
     diff.hidden_rows = xlsx_hidden::differs(&now.hidden_rows, &was.hidden_rows, xlsx_hidden::LAST_ROW);
     diff.hidden_cols = xlsx_hidden::differs(&now.hidden_cols, &was.hidden_cols, xlsx_hidden::LAST_COL);
@@ -699,6 +702,12 @@ const AFTER_MERGES: [&str; 20] = [
     "drawing", "legacyDrawing", "legacyDrawingHF", "picture", "oleObjects", "controls",
 ];
 
+const AFTER_VALIDATIONS: [&str; 17] = [
+    "hyperlinks", "printOptions", "pageMargins", "pageSetup", "headerFooter", "rowBreaks", "colBreaks",
+    "customProperties", "cellWatches", "ignoredErrors", "smartTags", "drawing", "legacyDrawing", "legacyDrawingHF",
+    "picture", "oleObjects", "controls",
+];
+
 fn patch_cols(
     doc: &Doc,
     prefix: &str,
@@ -814,6 +823,96 @@ fn patch_merges(
                 .find(|c| {
                     let local = c.name.strip_prefix(prefix).unwrap_or(&c.name);
                     AFTER_MERGES.contains(&local) || matches!(local, "webPublishItems" | "tableParts" | "extLst")
+                })
+                .map_or(doc.root.inner_end, |c| c.start);
+            Edit::insert(at, xml)
+        }
+    })
+}
+
+fn format_validation_xml(prefix: &str, v: &SheetDataValidation) -> Option<String> {
+    if v.ranges.is_empty() {
+        return None;
+    }
+    let formula1 = match &v.source {
+        SheetDataValidationSource::List { items } => {
+            if items.is_empty() {
+                return None;
+            }
+            let joined = items.join(",");
+            if joined.chars().count() > 255 {
+                return None;
+            }
+            format!("\"{}\"", joined.replace('"', "\"\""))
+        }
+        SheetDataValidationSource::Range { range_ref } => {
+            let trimmed = range_ref.trim().trim_start_matches('=').trim();
+            if trimmed.is_empty() {
+                return None;
+            }
+            trimmed.to_string()
+        }
+    };
+    let sqref: String = v
+        .ranges
+        .iter()
+        .map(|r| {
+            let a = cell_name((r.start_row, r.start_col));
+            if r.start_row == r.end_row && r.start_col == r.end_col {
+                a
+            } else {
+                format!("{a}:{}", cell_name((r.end_row, r.end_col)))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    let allow_blank = if v.allow_blank == Some(false) { "0" } else { "1" };
+    let error_style = if v.strict == Some(false) { " errorStyle=\"information\"" } else { "" };
+    let child = format!("{prefix}dataValidation");
+    let f1 = format!("{prefix}formula1");
+    Some(format!(
+        "<{child} type=\"list\" allowBlank=\"{allow_blank}\" showInputMessage=\"1\" showErrorMessage=\"1\"{error_style} sqref=\"{sqref}\"><{f1}>{}</{f1}></{child}>",
+        escape_text(&formula1)
+    ))
+}
+
+fn patch_validations(doc: &Doc, prefix: &str, model: &SheetTabData) -> Result<Edit, String> {
+    let name = format!("{prefix}dataValidations");
+    let child = format!("{prefix}dataValidation");
+    let node = doc.root.child(&name);
+    let mut items = String::new();
+    let mut count = 0usize;
+    if let Some(node) = node {
+        if !doc.only_elements(node) || node.children.iter().any(|c| c.name != child) {
+            return Err("<dataValidations> neașteptat".into());
+        }
+        for dv in &node.children {
+            let is_list = doc.attr(dv, "type").as_deref() == Some("list");
+            let hide_dropdown = matches!(doc.attr(dv, "showDropDown").as_deref(), Some("1") | Some("true"));
+            // Păstrăm neschimbate validările care nu sunt liste derulante (număr, dată, formulă etc.).
+            if !is_list || hide_dropdown {
+                items.push_str(doc.raw(dv));
+                count += 1;
+            }
+        }
+    }
+    for v in model.validations.as_deref().unwrap_or(&[]) {
+        if let Some(xml) = format_validation_xml(prefix, v) {
+            items.push_str(&xml);
+            count += 1;
+        }
+    }
+    let xml = if count == 0 { String::new() } else { format!("<{name} count=\"{count}\">{items}</{name}>") };
+    Ok(match node {
+        Some(node) => Edit::replace(node, xml),
+        None => {
+            let at = doc
+                .root
+                .children
+                .iter()
+                .find(|c| {
+                    let local = c.name.strip_prefix(prefix).unwrap_or(&c.name);
+                    AFTER_VALIDATIONS.contains(&local) || matches!(local, "webPublishItems" | "tableParts" | "extLst")
                 })
                 .map_or(doc.root.inner_end, |c| c.start);
             Edit::insert(at, xml)
@@ -1167,6 +1266,9 @@ fn patch_sheet(
         blocked.extend(ctx.book.tables.iter().filter(|t| t.sheet == sheet).map(|t| t.rect));
         blocked.extend(ctx.book.pivots.iter().filter(|p| p.0 == sheet).map(|p| p.1));
         edits.push(patch_merges(doc, &p, base, model, &blocked)?);
+    }
+    if diff.validations {
+        edits.push(patch_validations(doc, &p, model)?);
     }
     Ok((doc.apply(edits)?, expected))
 }
@@ -1653,7 +1755,24 @@ pub fn xlsx_patch(original: &str, json_path: &str, output_path: &str) -> Result<
     };
     let middle_path = middle.0.to_string_lossy().into_owned();
     let base = xlsx_ops::xlsx_read(&middle_path)?;
-    patch_model(&middle_path, moved.bytes, &base, moved.model, &out, output_path, None)
+    // Dacă omul nu a modificat listele derulante, păstrăm validările deja mutate de restructurare.
+    let dv_edited: HashSet<String> = serde_json::from_str::<serde_json::Value>(&json)
+        .ok()
+        .and_then(|v| v.get("sheets")?.as_array().cloned())
+        .into_iter()
+        .flatten()
+        .filter(|s| s.get("validationsEdited").and_then(serde_json::Value::as_bool) == Some(true))
+        .filter_map(|s| s.get("id").and_then(serde_json::Value::as_str).map(str::to_string))
+        .collect();
+    let mut moved_model = moved.model;
+    for sheet in &mut moved_model.sheets {
+        if !dv_edited.contains(&sheet.id) {
+            if let Some(restructured) = base.sheets.iter().find(|b| b.id == sheet.id) {
+                sheet.validations = restructured.validations.clone();
+            }
+        }
+    }
+    patch_model(&middle_path, moved.bytes, &base, moved_model, &out, output_path, None)
 }
 
 /// Pachete pe care nu le modificăm deloc.

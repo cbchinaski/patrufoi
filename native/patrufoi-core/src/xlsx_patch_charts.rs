@@ -800,6 +800,7 @@ fn written_chart(chart: &SheetChart, cells: &Cells, out: &Path) -> Result<Vec<u8
                 col_widths: None,
                 row_heights: None,
                 merges: None,
+                validations: None,
                 charts: None,
                 structure_edited: false,
                 unreadable: false,

@@ -11,6 +11,7 @@ import {
   ArrowUpNarrowWide,
   BarChart3,
   Bold,
+  Check,
   ChevronDown,
   CircleHelp,
   ClipboardPaste,
@@ -19,6 +20,7 @@ import {
   FolderOpen,
   Grid2x2,
   LayoutTemplate,
+  ListChecks,
   Eraser,
   Italic,
   Moon,
@@ -42,6 +44,7 @@ import type {
   SheetCellData,
   SheetCellStyle,
   SheetChart,
+  SheetDataValidation,
   SheetNumberFormat,
   SheetTabData,
   SheetWorkbook,
@@ -143,6 +146,14 @@ import {
   type TableStyleId,
 } from './sheet-table-format';
 import { SheetTableFormatModal } from './SheetTableFormatModal';
+import { SheetValidationModal } from './SheetValidationModal';
+import {
+  findValidationForCell,
+  isValidationValueAllowed,
+  renameSheetsInValidations,
+  resolveValidationOptions,
+  setValidationOnArea,
+} from './sheet-validation';
 import {
   CELL_PAD_X,
   cellFontFamily,
@@ -353,10 +364,24 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
   const [editingCell, setEditingCell] = useState<{ row: number; col: number } | null>(null);
   const [editDraft, setEditDraft] = useState<string>('');
   const [formulaInput, setFormulaInput] = useState<string>('');
+  /** Țin sincron editarea activă (inline sau din bara de formule) ca un clic în altă celulă să nu o piardă. */
+  const inlineEditRef = useRef<{ row: number; col: number; value: string } | null>(null);
+  const formulaEditRef = useRef<{ row: number; col: number; value: string } | null>(null);
   const [isDirty, setIsDirty] = useState<boolean>(Boolean(initialDirty));
   const [bgMenuOpen, setBgMenuOpen] = useState<boolean>(false);
   const [bordersMenuOpen, setBordersMenuOpen] = useState<boolean>(false);
   const [tableModalOpen, setTableModalOpen] = useState<boolean>(false);
+  const [validationModalOpen, setValidationModalOpen] = useState<boolean>(false);
+  const [dropdownMenu, setDropdownMenu] = useState<{
+    row: number;
+    col: number;
+    x: number;
+    y: number;
+    width: number;
+    options: string[];
+    highlight: number;
+  } | null>(null);
+  const dropdownMenuRef = useRef<HTMLDivElement>(null);
   const [rcMenuOpen, setRcMenuOpen] = useState<boolean>(false);
   const [structureNotice, setStructureNotice] = useState<string | null>(null);
   const [deleteSheetNotice, setDeleteSheetNotice] = useState<string | null>(null);
@@ -924,6 +949,8 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
     setActiveSheetIdx(
       Math.max(0, Math.min(prevSnap.activeSheetIdx, prevSnap.workbook.sheets.length - 1)),
     );
+    inlineEditRef.current = null;
+    formulaEditRef.current = null;
     setEditingCell(null);
     setSelectedChartId(null);
     setDeleteSheetNotice(null);
@@ -946,6 +973,8 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
     setActiveSheetIdx(
       Math.max(0, Math.min(nextSnap.activeSheetIdx, nextSnap.workbook.sheets.length - 1)),
     );
+    inlineEditRef.current = null;
+    formulaEditRef.current = null;
     setEditingCell(null);
     setSelectedChartId(null);
     setDeleteSheetNotice(null);
@@ -1001,6 +1030,17 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
         setFormulaInput(cellEditText(current));
         return;
       }
+      const dv = findValidationForCell(activeSheet.validations, row, col);
+      if (dv) {
+        const options = resolveValidationOptions(dv, workbook, activeSheetIdx, shownEvaluator);
+        if (!isValidationValueAllowed(normalized, dv, options)) {
+          setStructureNotice(
+            'Valoarea nu este în listă. Alege una dintre opțiunile din lista derulantă.',
+          );
+          setFormulaInput(cellEditText(current));
+          return;
+        }
+      }
 
       pushHistory(workbook, activeSheetIdx);
       setWorkbook((prev) => ({
@@ -1016,8 +1056,28 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
       }));
       setIsDirty(true);
     },
-    [activeSheet.cells, activeSheetIdx, pushHistory, workbook],
+    [activeSheet.cells, activeSheet.validations, activeSheetIdx, pushHistory, workbook, shownEvaluator],
   );
+
+  const commitFormulaBarEdit = useCallback(() => {
+    const pending = formulaEditRef.current;
+    if (!pending) return;
+    formulaEditRef.current = null;
+    commitCellRaw(pending.row, pending.col, pending.value);
+  }, [commitCellRaw]);
+
+  const commitInlineEdit = useCallback(() => {
+    const pending = inlineEditRef.current;
+    if (!pending) return;
+    inlineEditRef.current = null;
+    commitCellRaw(pending.row, pending.col, pending.value);
+    setEditingCell(null);
+  }, [commitCellRaw]);
+
+  const commitActiveEdit = useCallback(() => {
+    commitInlineEdit();
+    commitFormulaBarEdit();
+  }, [commitInlineEdit, commitFormulaBarEdit]);
 
   const clearSelectedRange = useCallback(() => {
     // Ca în Excel: un tabel pivot selectat cu totul se șterge; pe bucăți, nu.
@@ -1102,6 +1162,92 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
     [activeSheet.cells, normRange, styleArea, replaceCells],
   );
   const closeTableModal = useCallback(() => setTableModalOpen(false), []);
+
+  const activeCellValidation = useMemo(
+    () => findValidationForCell(activeSheet.validations, selectedCell.row, selectedCell.col),
+    [activeSheet.validations, selectedCell.row, selectedCell.col],
+  );
+
+  const openCellDropdown = useCallback(
+    (row: number, col: number, rect: DOMRect) => {
+      const dv = findValidationForCell(activeSheet.validations, row, col);
+      if (!dv) return;
+      const options = resolveValidationOptions(dv, workbook, activeSheetIdx, shownEvaluator);
+      const currentRaw = (activeSheet.cells[cellKey(row, col)]?.raw ?? '').trim().toLowerCase();
+      const matchIdx = options.findIndex((opt) => opt.trim().toLowerCase() === currentRaw);
+      const menuWidth = Math.max(rect.width, 150);
+      const estHeight = Math.min(Math.max(options.length, 1) * 28 + 12, 224);
+      const x = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8));
+      const y =
+        rect.bottom + estHeight <= window.innerHeight - 8
+          ? rect.bottom + 2
+          : Math.max(8, rect.top - estHeight - 2);
+      setDropdownMenu({
+        row,
+        col,
+        x,
+        y,
+        width: menuWidth,
+        options,
+        highlight: matchIdx >= 0 ? matchIdx : 0,
+      });
+    },
+    [activeSheet.cells, activeSheet.validations, activeSheetIdx, workbook, shownEvaluator],
+  );
+
+  const applyValidation = useCallback(
+    (rule: Omit<SheetDataValidation, 'ranges'>) => {
+      pushHistory(workbook, activeSheetIdx);
+      setWorkbook((prev) => ({
+        ...prev,
+        sheets: prev.sheets.map((s, idx) =>
+          idx !== activeSheetIdx
+            ? s
+            : {
+                ...s,
+                validations: setValidationOnArea(s.validations, normRange, rule),
+                validationsEdited: true,
+              },
+        ),
+      }));
+      setIsDirty(true);
+      setValidationModalOpen(false);
+    },
+    [activeSheetIdx, normRange, pushHistory, workbook],
+  );
+
+  const removeValidation = useCallback(() => {
+    pushHistory(workbook, activeSheetIdx);
+    setWorkbook((prev) => ({
+      ...prev,
+      sheets: prev.sheets.map((s, idx) =>
+        idx !== activeSheetIdx
+          ? s
+          : {
+              ...s,
+              validations: setValidationOnArea(s.validations, normRange, null),
+              validationsEdited: true,
+            },
+      ),
+    }));
+    setIsDirty(true);
+    setValidationModalOpen(false);
+    setDropdownMenu(null);
+  }, [activeSheetIdx, normRange, pushHistory, workbook]);
+
+  useEffect(() => {
+    setDropdownMenu(null);
+  }, [selectedCell.row, selectedCell.col, activeSheetIdx, editingCell]);
+
+  useEffect(() => {
+    if (!dropdownMenu) return;
+    const onDown = (ev: MouseEvent) => {
+      if (dropdownMenuRef.current?.contains(ev.target as Node)) return;
+      setDropdownMenu(null);
+    };
+    window.addEventListener('mousedown', onDown, true);
+    return () => window.removeEventListener('mousedown', onDown, true);
+  }, [dropdownMenu]);
 
   // Culoarea textului se aplică la alegerea finală („change”), nu la fiecare mișcare din selector.
   const updateCellStyleRef = useRef(updateCellStyle);
@@ -1347,13 +1493,27 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
   );
 
   const applyPendingEdit = useCallback((): SheetWorkbook => {
-    if (!editingCell) return workbook;
-    const k = cellKey(editingCell.row, editingCell.col);
-    const current = activeSheet.cells[k];
-    const normalized = normalizeRoNumberInput(editDraft);
+    const pending = inlineEditRef.current ?? formulaEditRef.current ?? (editingCell ? { row: editingCell.row, col: editingCell.col, value: editDraft } : null);
+    inlineEditRef.current = null;
+    formulaEditRef.current = null;
     setEditingCell(null);
-    if (editDraft === cellEditText(current) || (current?.raw ?? '') === normalized) {
+    if (!pending) return workbook;
+    const k = cellKey(pending.row, pending.col);
+    const current = activeSheet.cells[k];
+    const normalized = normalizeRoNumberInput(pending.value);
+    if (pending.value === cellEditText(current) || (current?.raw ?? '') === normalized) {
       return workbook;
+    }
+    const dv = findValidationForCell(activeSheet.validations, pending.row, pending.col);
+    if (dv) {
+      const options = resolveValidationOptions(dv, workbook, activeSheetIdx, shownEvaluator);
+      if (!isValidationValueAllowed(normalized, dv, options)) {
+        setStructureNotice(
+          'Valoarea nu este în listă. Alege una dintre opțiunile din lista derulantă.',
+        );
+        setFormulaInput(cellEditText(current));
+        return workbook;
+      }
     }
     pushHistory(workbook, activeSheetIdx);
     const nextWorkbook: SheetWorkbook = {
@@ -1370,7 +1530,7 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
     setWorkbook(nextWorkbook);
     setIsDirty(true);
     return nextWorkbook;
-  }, [editingCell, workbook, activeSheet.cells, editDraft, pushHistory, activeSheetIdx]);
+  }, [editingCell, workbook, activeSheet.cells, activeSheet.validations, editDraft, pushHistory, activeSheetIdx, shownEvaluator]);
 
   const keepNoticeOnceRef = useRef(false);
 
@@ -2092,12 +2252,17 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
       }
       // Celula ascunsă nu are unde să arate editorul: se scrie în bara de formule, ca în Excel.
       if ((rowHidden(row) || colHidden(col)) && !mergeInfoMap.has(cellKey(row, col))) {
+        const nextVal = initialChar !== undefined ? initialChar : cellEditText(cell);
         if (initialChar !== undefined) setFormulaInput(initialChar);
+        // După focus: onFocus pune în ref textul vechi al barei și ar pierde primul caracter.
         formulaInputRef.current?.focus();
+        formulaEditRef.current = { row, col, value: nextVal };
         return;
       }
+      const nextDraft = initialChar ?? cellEditText(cell);
+      inlineEditRef.current = { row, col, value: nextDraft };
       setEditingCell({ row, col });
-      setEditDraft(initialChar ?? cellEditText(cell));
+      setEditDraft(nextDraft);
     },
     [activeSheet.cells, rowHidden, colHidden, mergeInfoMap],
   );
@@ -2252,6 +2417,48 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
         return;
       }
 
+      if (dropdownMenu) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setDropdownMenu(null);
+          return;
+        }
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setDropdownMenu((m) =>
+            m && m.options.length > 0 ? { ...m, highlight: (m.highlight + 1) % m.options.length } : m,
+          );
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setDropdownMenu((m) =>
+            m && m.options.length > 0
+              ? { ...m, highlight: (m.highlight - 1 + m.options.length) % m.options.length }
+              : m,
+          );
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const chosen = dropdownMenu.options[dropdownMenu.highlight];
+          if (chosen !== undefined) {
+            commitCellRaw(dropdownMenu.row, dropdownMenu.col, chosen);
+          }
+          setDropdownMenu(null);
+          return;
+        }
+      }
+
+      if (e.altKey && e.key === 'ArrowDown' && activeCellValidation) {
+        e.preventDefault();
+        const el = document.querySelector(
+          `[data-testid="pf-sheet-cell-${selectedCell.row}-${selectedCell.col}"]`,
+        );
+        if (el) openCellDropdown(selectedCell.row, selectedCell.col, el.getBoundingClientRect());
+        return;
+      }
+
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         tabRunStartColRef.current = null;
@@ -2324,6 +2531,10 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
     selectAll,
     rowHidden,
     colHidden,
+    dropdownMenu,
+    activeCellValidation,
+    openCellDropdown,
+    commitCellRaw,
   ]);
 
   const startResizeCol = (col: number, e: React.MouseEvent) => {
@@ -2563,6 +2774,11 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
       }
       const nextCharts = renameSheetInCharts(s.charts, oldName, trimmed);
       const chartsChanged = nextCharts !== s.charts;
+      const nextValidations = renameSheetsInValidations(
+        s.validations,
+        new Map([[oldName.toLowerCase(), trimmed]]),
+      );
+      const validationsChanged = nextValidations !== s.validations;
       const pivots = renamePivotSources(s.pivots, oldName, trimmed);
       if (pivots !== s.pivots) s = { ...s, pivots };
       if (i === idx) {
@@ -2571,13 +2787,15 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
           name: trimmed,
           cells: anyChanged ? nextCells : s.cells,
           ...(chartsChanged ? { charts: nextCharts } : {}),
+          ...(validationsChanged ? { validations: nextValidations } : {}),
         };
       }
-      return anyChanged || chartsChanged
+      return anyChanged || chartsChanged || validationsChanged
         ? {
             ...s,
             cells: anyChanged ? nextCells : s.cells,
             ...(chartsChanged ? { charts: nextCharts } : {}),
+            ...(validationsChanged ? { validations: nextValidations } : {}),
           }
         : s;
     });
@@ -2714,10 +2932,7 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
     setContextMenu(null);
     setSelectedChartId(null);
     tabRunStartColRef.current = null;
-    if (editingCell) {
-      commitCellRaw(editingCell.row, editingCell.col, editDraft);
-      setEditingCell(null);
-    }
+    commitActiveEdit();
     const fullCols = normRange.minCol === 0 && normRange.maxCol === MAX_GRID_COLS - 1;
     const fullRows = normRange.minRow === 0 && normRange.maxRow >= gridRowCount - 1;
     if (ev.button === 2) {
@@ -3314,6 +3529,17 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
             <span>Formatează ca tabel</span>
           </button>
 
+          <button
+            type="button"
+            data-testid="pf-sheet-validation-btn"
+            onClick={() => setValidationModalOpen(true)}
+            className={btnCls(validationModalOpen || Boolean(activeCellValidation))}
+            title="Listă derulantă în celulele selectate"
+          >
+            <ListChecks className="w-4 h-4" />
+            <span>Listă</span>
+          </button>
+
           <select
             aria-label="Format număr"
             value={activeStyle?.numFmt ?? 'general'}
@@ -3558,14 +3784,41 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
           rows={1}
           data-testid="pf-formula-input"
           value={formulaInput}
-          onChange={(e) => setFormulaInput(e.target.value)}
+          onFocus={() => {
+            formulaEditRef.current = {
+              row: selectedCell.row,
+              col: selectedCell.col,
+              value: formulaInput,
+            };
+          }}
+          onChange={(e) => {
+            const val = e.target.value;
+            setFormulaInput(val);
+            formulaEditRef.current = {
+              row: selectedCell.row,
+              col: selectedCell.col,
+              value: val,
+            };
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && e.altKey) {
               e.preventDefault();
-              setFormulaInput(insertNewline(e.currentTarget));
+              const nextVal = insertNewline(e.currentTarget);
+              setFormulaInput(nextVal);
+              formulaEditRef.current = {
+                row: selectedCell.row,
+                col: selectedCell.col,
+                value: nextVal,
+              };
             } else if (e.key === 'Enter') {
               e.preventDefault();
-              commitCellRaw(selectedCell.row, selectedCell.col, formulaInput);
+              const pending = formulaEditRef.current;
+              formulaEditRef.current = null;
+              commitCellRaw(
+                pending?.row ?? selectedCell.row,
+                pending?.col ?? selectedCell.col,
+                pending?.value ?? formulaInput,
+              );
               const tabStart = tabRunStartColRef.current;
               tabRunStartColRef.current = null;
               if (tabStart !== null) {
@@ -3576,7 +3829,13 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
               e.currentTarget.blur();
             } else if (e.key === 'Tab') {
               e.preventDefault();
-              commitCellRaw(selectedCell.row, selectedCell.col, formulaInput);
+              const pending = formulaEditRef.current;
+              formulaEditRef.current = null;
+              commitCellRaw(
+                pending?.row ?? selectedCell.row,
+                pending?.col ?? selectedCell.col,
+                pending?.value ?? formulaInput,
+              );
               if (tabRunStartColRef.current === null) {
                 tabRunStartColRef.current = selectedCell.col;
               }
@@ -3585,14 +3844,13 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
             } else if (e.key === 'Escape') {
               e.preventDefault();
               tabRunStartColRef.current = null;
+              formulaEditRef.current = null;
               setFormulaInput(cellEditText(activeCellData));
               e.currentTarget.blur();
             }
           }}
           onBlur={() => {
-            if (normalizeRoNumberInput(formulaInput) !== (activeCellData?.raw ?? '')) {
-              commitCellRaw(selectedCell.row, selectedCell.col, formulaInput);
-            }
+            commitFormulaBarEdit();
           }}
           placeholder="Scrie o valoare sau o formulă (ex: =SUM(A1:A5))"
           className="block flex-1 resize-none overflow-hidden whitespace-pre leading-4 px-2 py-1 rounded bg-surface border border-line text-ink font-mono text-xs focus:outline-none focus:border-accent"
@@ -3655,10 +3913,7 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
               title="Selectează toată foaia"
               onMouseDown={(ev) => {
                 if (ev.button !== 0) return;
-                if (editingCell) {
-                  commitCellRaw(editingCell.row, editingCell.col, editDraft);
-                  setEditingCell(null);
-                }
+                commitActiveEdit();
                 selectAll();
               }}
               style={{ width: `${ROW_NUM_WIDTH}px` }}
@@ -3955,12 +4210,12 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
                         setContextMenu(null);
                         setSelectedChartId(null);
                         tabRunStartColRef.current = null;
+                        commitFormulaBarEdit();
                         if (
                           editingCell &&
                           (editingCell.row !== r || editingCell.col !== c)
                         ) {
-                          commitCellRaw(editingCell.row, editingCell.col, editDraft);
-                          setEditingCell(null);
+                          commitInlineEdit();
                         }
                         if (ev.button === 2) {
                           if (!inSelection) {
@@ -3994,6 +4249,7 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
                         }
                       }}
                       onContextMenu={(ev) => {
+                        if (isEdit) return;
                         ev.preventDefault();
                         if (!inSelection) {
                           setSelectedCell({ row: r, col: c });
@@ -4065,15 +4321,20 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
                           rows={1}
                           data-testid="pf-cell-inline-input"
                           value={editDraft}
-                          onChange={(ev) => setEditDraft(ev.target.value)}
+                          onChange={(ev) => {
+                            const val = ev.target.value;
+                            setEditDraft(val);
+                            inlineEditRef.current = { row: r, col: c, value: val };
+                          }}
                           onKeyDown={(ev) => {
                             if (ev.key === 'Enter' && ev.altKey) {
                               ev.preventDefault();
-                              setEditDraft(insertNewline(ev.currentTarget));
+                              const nextVal = insertNewline(ev.currentTarget);
+                              setEditDraft(nextVal);
+                              inlineEditRef.current = { row: r, col: c, value: nextVal };
                             } else if (ev.key === 'Enter') {
                               ev.preventDefault();
-                              commitCellRaw(r, c, editDraft);
-                              setEditingCell(null);
+                              commitInlineEdit();
                               const tabStart = tabRunStartColRef.current;
                               tabRunStartColRef.current = null;
                               if (tabStart !== null) {
@@ -4083,8 +4344,7 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
                               }
                             } else if (ev.key === 'Tab') {
                               ev.preventDefault();
-                              commitCellRaw(r, c, editDraft);
-                              setEditingCell(null);
+                              commitInlineEdit();
                               if (tabRunStartColRef.current === null) {
                                 tabRunStartColRef.current = c;
                               }
@@ -4092,12 +4352,12 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
                             } else if (ev.key === 'Escape') {
                               ev.preventDefault();
                               tabRunStartColRef.current = null;
+                              inlineEditRef.current = null;
                               setEditingCell(null);
                             }
                           }}
                           onBlur={() => {
-                            commitCellRaw(r, c, editDraft);
-                            setEditingCell(null);
+                            commitInlineEdit();
                           }}
                           style={{
                             minHeight: '100%',
@@ -4158,6 +4418,27 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
                             borderLeft: edgeCss(borders.left),
                           }}
                         />
+                      )}
+                      {isActive && !isEdit && activeCellValidation && (
+                        <button
+                          type="button"
+                          data-testid="pf-cell-dropdown-btn"
+                          aria-label="Deschide lista derulantă"
+                          title="Alege din listă (Alt+↓)"
+                          onMouseDown={(ev) => {
+                            ev.stopPropagation();
+                            ev.preventDefault();
+                            if (dropdownMenu && dropdownMenu.row === r && dropdownMenu.col === c) {
+                              setDropdownMenu(null);
+                              return;
+                            }
+                            const cellEl = ev.currentTarget.parentElement;
+                            if (cellEl) openCellDropdown(r, c, cellEl.getBoundingClientRect());
+                          }}
+                          className="absolute right-0.5 top-1/2 -translate-y-1/2 z-[15] w-4 h-4 rounded-sm bg-surface-2 hover:bg-accent hover:text-white border border-line-strong text-ink-2 flex items-center justify-center cursor-pointer shadow-xs"
+                        >
+                          <ChevronDown className="w-3 h-3" />
+                        </button>
                       )}
                       {r === fillCorner.row && c === fillCorner.col && !isEdit && (
                         <div
@@ -4343,11 +4624,11 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    commitActiveEdit();
                     setActiveSheetIdx(idx);
                     setSelectedCell({ row: 0, col: 0 });
                     setSelectionRange({ startRow: 0, startCol: 0, endRow: 0, endCol: 0 });
                     setActiveFilter(null);
-                    setEditingCell(null);
                     setSelectedChartId(null);
                   }}
                   onDoubleClick={() => startRenameSheet(idx)}
@@ -4557,6 +4838,72 @@ export const SheetsWorkspace: React.FC<SheetsWorkspaceProps> = ({
 
       {tableModalOpen && (
         <SheetTableFormatModal onClose={closeTableModal} onApply={applyTable} />
+      )}
+
+      {validationModalOpen && (
+        <SheetValidationModal
+          area={normRange}
+          existing={activeCellValidation}
+          workbook={workbook}
+          activeSheetIdx={activeSheetIdx}
+          evaluator={shownEvaluator}
+          onApply={applyValidation}
+          onRemove={removeValidation}
+          onClose={() => setValidationModalOpen(false)}
+        />
+      )}
+
+      {dropdownMenu && (
+        <div
+          ref={dropdownMenuRef}
+          role="listbox"
+          data-testid="pf-cell-dropdown-menu"
+          style={{
+            left: `${dropdownMenu.x}px`,
+            top: `${dropdownMenu.y}px`,
+            minWidth: `${dropdownMenu.width}px`,
+          }}
+          className="fixed z-50 max-w-xs max-h-56 overflow-y-auto rounded-lg border border-line-strong bg-surface shadow-xl py-1"
+        >
+          {dropdownMenu.options.length === 0 ? (
+            <div className="px-3 py-2 text-xs text-ink-3">Lista nu are opțiuni.</div>
+          ) : (
+            dropdownMenu.options.map((opt, idx) => {
+              const currentVal = (
+                activeSheet.cells[cellKey(dropdownMenu.row, dropdownMenu.col)]?.raw ?? ''
+              )
+                .trim()
+                .toLowerCase();
+              const isChosen = currentVal !== '' && opt.trim().toLowerCase() === currentVal;
+              return (
+                <button
+                  key={`${opt}-${idx}`}
+                  type="button"
+                  role="option"
+                  aria-selected={isChosen}
+                  data-testid={`pf-cell-dropdown-option-${idx}`}
+                  onMouseEnter={() =>
+                    setDropdownMenu((m) => (m ? { ...m, highlight: idx } : m))
+                  }
+                  onMouseDown={(ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    commitCellRaw(dropdownMenu.row, dropdownMenu.col, opt);
+                    setDropdownMenu(null);
+                  }}
+                  className={`w-full px-2.5 py-1.5 text-left text-xs flex items-center justify-between gap-2 cursor-pointer ${
+                    dropdownMenu.highlight === idx
+                      ? 'bg-accent/15 text-ink'
+                      : 'text-ink hover:bg-surface-2'
+                  }`}
+                >
+                  <span className="truncate">{opt}</span>
+                  {isChosen && <Check className="w-3.5 h-3.5 text-accent shrink-0" />}
+                </button>
+              );
+            })
+          )}
+        </div>
       )}
 
       <SheetChartModal

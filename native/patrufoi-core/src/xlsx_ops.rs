@@ -7,7 +7,8 @@ use calamine::{open_workbook_auto, CellErrorType, Data, Reader, SheetType};
 use quick_xml::events::Event;
 use quick_xml::Reader as XmlReader;
 use rust_xlsxwriter::{
-    Color, Format, FormatAlign, FormatBorder, FormatUnderline, Formula, ObjectMovement, Workbook, Worksheet,
+    Color, DataValidation, DataValidationErrorStyle, Format, FormatAlign, FormatBorder, FormatUnderline, Formula,
+    ObjectMovement, Workbook, Worksheet,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -94,13 +95,34 @@ pub struct SheetCellData {
     pub value_changed: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SheetMergeRange {
     pub start_row: u32,
     pub start_col: u16,
     pub end_row: u32,
     pub end_col: u16,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum SheetDataValidationSource {
+    List { items: Vec<String> },
+    Range {
+        #[serde(rename = "ref")]
+        range_ref: String,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SheetDataValidation {
+    pub ranges: Vec<SheetMergeRange>,
+    pub source: SheetDataValidationSource,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strict: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_blank: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -161,6 +183,8 @@ pub struct SheetTabData {
     pub row_heights: Option<HashMap<u32, u32>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub merges: Option<Vec<SheetMergeRange>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validations: Option<Vec<SheetDataValidation>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub charts: Option<Vec<SheetChart>>,
     /// Rânduri sau coloane inserate ori șterse de la deschidere: peticul nu se poate face.
@@ -928,6 +952,7 @@ struct SheetXmlMeta {
     col_widths: HashMap<u16, u32>,
     row_heights: HashMap<u32, u32>,
     merges: Vec<SheetMergeRange>,
+    validations: Vec<SheetDataValidation>,
     charts: Vec<SheetChart>,
     unsupported_charts: usize,
     chart_places: Vec<ChartPlace>,
@@ -1478,12 +1503,74 @@ fn parse_chart_xml(
     })
 }
 
+fn parse_sqref_ranges(sqref: &str) -> Vec<SheetMergeRange> {
+    let mut ranges = Vec::new();
+    for token in sqref.split_whitespace() {
+        let token = token.trim();
+        if token.is_empty() {
+            continue;
+        }
+        if let Some((a, b)) = token.split_once(':') {
+            if let (Some((r1, c1)), Some((r2, c2))) = (parse_a1_ref(a), parse_a1_ref(b)) {
+                ranges.push(SheetMergeRange {
+                    start_row: r1.min(r2),
+                    start_col: c1.min(c2),
+                    end_row: r1.max(r2),
+                    end_col: c1.max(c2),
+                });
+            }
+        } else if let Some((r, c)) = parse_a1_ref(token) {
+            ranges.push(SheetMergeRange {
+                start_row: r,
+                start_col: c,
+                end_row: r,
+                end_col: c,
+            });
+        }
+    }
+    ranges
+}
+
+fn parse_dv_formula1(raw: &str) -> Option<SheetDataValidationSource> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.starts_with('"') && trimmed.ends_with('"') && trimmed.len() >= 2 {
+        let inner = &trimmed[1..trimmed.len() - 1];
+        let unescaped = inner.replace("\"\"", "\"");
+        let items: Vec<String> = unescaped
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if items.is_empty() {
+            return None;
+        }
+        return Some(SheetDataValidationSource::List { items });
+    }
+    let range_ref = trimmed.strip_prefix('=').unwrap_or(trimmed).trim().to_string();
+    if range_ref.is_empty() {
+        return None;
+    }
+    Some(SheetDataValidationSource::Range { range_ref })
+}
+
+struct PendingDv {
+    ranges: Vec<SheetMergeRange>,
+    strict: Option<bool>,
+    allow_blank: Option<bool>,
+    in_formula1: bool,
+    formula1: String,
+}
+
 fn parse_sheet_xml_meta(sheet_xml: &str, xf_styles: &[SheetCellStyle]) -> SheetXmlMeta {
     let mut meta = SheetXmlMeta::default();
     let mut hidden = xlsx_hidden::Reader::default();
     let mut next_row = 0u32;
     let mut filter: Option<(u32, u32)> = None;
     let mut in_custom_view = false;
+    let mut cur_dv: Option<PendingDv> = None;
     let mut reader = XmlReader::from_str(sheet_xml);
     reader.config_mut().trim_text(true);
     let mut buf = Vec::new();
@@ -1498,6 +1585,88 @@ fn parse_sheet_xml_meta(sheet_xml: &str, xf_styles: &[SheetCellStyle]) -> SheetX
             // Vizualizările salvate au filtre și coloane proprii, care nu sunt ale foii.
             Ok(Event::Start(ref e)) if e.name().local_name().as_ref() == "customSheetViews" => in_custom_view = true,
             Ok(Event::End(ref e)) if e.name().local_name().as_ref() == "customSheetViews" => in_custom_view = false,
+            Ok(Event::Start(ref e)) if e.name().local_name().as_ref() == "dataValidation" => {
+                let mut is_list = false;
+                let mut hide_dropdown = false;
+                let mut sqref = String::new();
+                let mut strict = None;
+                let mut allow_blank = None;
+                for attr in e.attributes().flatten() {
+                    match attr.key.local_name().as_ref() {
+                        "type" => is_list = attr_str(&attr) == Some("list"),
+                        "showDropDown" => {
+                            hide_dropdown = matches!(attr_str(&attr), Some("1") | Some("true"));
+                        }
+                        "sqref" => {
+                            if let Some(v) = attr_str(&attr) {
+                                sqref = v.to_string();
+                            }
+                        }
+                        "allowBlank" => {
+                            if matches!(attr_str(&attr), Some("0") | Some("false")) {
+                                allow_blank = Some(false);
+                            }
+                        }
+                        "errorStyle" => {
+                            if matches!(attr_str(&attr), Some("information") | Some("warning")) {
+                                strict = Some(false);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if is_list && !hide_dropdown {
+                    let ranges = parse_sqref_ranges(&sqref);
+                    if !ranges.is_empty() {
+                        cur_dv = Some(PendingDv {
+                            ranges,
+                            strict,
+                            allow_blank,
+                            in_formula1: false,
+                            formula1: String::new(),
+                        });
+                    }
+                }
+            }
+            Ok(Event::Start(ref e)) if cur_dv.is_some() && e.name().local_name().as_ref() == "formula1" => {
+                if let Some(dv) = cur_dv.as_mut() {
+                    dv.in_formula1 = true;
+                    dv.formula1.clear();
+                }
+            }
+            Ok(Event::Text(ref e)) if cur_dv.as_ref().is_some_and(|d| d.in_formula1) => {
+                if let Some(dv) = cur_dv.as_mut() {
+                    let raw: &str = e.as_ref();
+                    dv.formula1.push_str(raw);
+                }
+            }
+            Ok(Event::GeneralRef(ref e)) if cur_dv.as_ref().is_some_and(|d| d.in_formula1) => {
+                if let Some(dv) = cur_dv.as_mut() {
+                    let name: &str = e.as_ref();
+                    dv.formula1.push('&');
+                    dv.formula1.push_str(name);
+                    dv.formula1.push(';');
+                }
+            }
+            Ok(Event::End(ref e)) if cur_dv.is_some() && e.name().local_name().as_ref() == "formula1" => {
+                if let Some(dv) = cur_dv.as_mut() {
+                    dv.in_formula1 = false;
+                }
+            }
+            Ok(Event::End(ref e)) if e.name().local_name().as_ref() == "dataValidation" => {
+                if let Some(dv) = cur_dv.take() {
+                    let unescaped = quick_xml::escape::unescape(&dv.formula1)
+                        .map_or_else(|_| dv.formula1.clone(), |v| v.into_owned());
+                    if let Some(source) = parse_dv_formula1(&unescaped) {
+                        meta.validations.push(SheetDataValidation {
+                            ranges: dv.ranges,
+                            source,
+                            strict: dv.strict,
+                            allow_blank: dv.allow_blank,
+                        });
+                    }
+                }
+            }
             Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => match e.name().local_name().as_ref() {
                 "c" => {
                     let mut cell_ref = None;
@@ -1961,6 +2130,7 @@ pub(crate) fn xlsx_read_limited(
             col_widths: if meta.col_widths.is_empty() { None } else { Some(meta.col_widths) },
             row_heights: if meta.row_heights.is_empty() { None } else { Some(meta.row_heights) },
             merges: if meta.merges.is_empty() { None } else { Some(meta.merges) },
+            validations: if meta.validations.is_empty() { None } else { Some(meta.validations) },
             charts: if meta.charts.is_empty() { None } else { Some(meta.charts) },
             structure_edited: false,
             unreadable,
@@ -1976,6 +2146,7 @@ pub(crate) fn xlsx_read_limited(
             col_widths: None,
             row_heights: None,
             merges: None,
+            validations: None,
             charts: None,
             structure_edited: false, unreadable: false,
             hidden: Default::default(),
@@ -2475,6 +2646,7 @@ pub fn xlsx_write(json_path: &str, output_path: &str) -> Result<XlsxWriteResult,
             col_widths: None,
             row_heights: None,
             merges: None,
+            validations: None,
             charts: None,
             structure_edited: false, unreadable: false,
             hidden: Default::default(),
@@ -2596,6 +2768,42 @@ pub fn xlsx_write(json_path: &str, output_path: &str) -> Result<XlsxWriteResult,
                             }
                         }
                     }
+                }
+            }
+        }
+
+        if let Some(validations) = &sheet.validations {
+            for v in validations {
+                if v.ranges.is_empty() {
+                    continue;
+                }
+                let mut dv = DataValidation::new();
+                dv = match &v.source {
+                    SheetDataValidationSource::List { items } => {
+                        if items.is_empty() {
+                            continue;
+                        }
+                        let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+                        match dv.allow_list_strings(&refs) {
+                            Ok(built) => built,
+                            Err(_) => continue,
+                        }
+                    }
+                    SheetDataValidationSource::Range { range_ref } => {
+                        let formula = if range_ref.starts_with('=') {
+                            range_ref.clone()
+                        } else {
+                            format!("={range_ref}")
+                        };
+                        dv.allow_list_formula(Formula::new(formula))
+                    }
+                };
+                dv = dv.ignore_blank(v.allow_blank.unwrap_or(true));
+                if v.strict == Some(false) {
+                    dv = dv.set_error_style(DataValidationErrorStyle::Information);
+                }
+                for r in &v.ranges {
+                    let _ = ws.add_data_validation(r.start_row, r.start_col, r.end_row, r.end_col, &dv);
                 }
             }
         }
@@ -3031,6 +3239,7 @@ mod tests {
                         end_row: 9,
                         end_col: 2,
                     }]),
+                    validations: None,
                     charts: None,
                     structure_edited: false, unreadable: false,
                     hidden: Default::default(),
@@ -3042,6 +3251,7 @@ mod tests {
                     col_widths: None,
                     row_heights: None,
                     merges: None,
+                    validations: None,
                     charts: None,
                     structure_edited: false, unreadable: false,
                     hidden: Default::default(),
@@ -3144,6 +3354,7 @@ mod tests {
                 col_widths: None,
                 row_heights: None,
                 merges: None,
+                validations: None,
                 charts: None,
                 structure_edited: false, unreadable: false,
                 hidden: Default::default(),
@@ -3186,6 +3397,7 @@ mod tests {
                 col_widths: None,
                 row_heights: None,
                 merges: None,
+                validations: None,
                 charts: Some(vec![SheetChart {
                     id: "c1".to_string(),
                     kind: "bar".to_string(),
@@ -3353,6 +3565,7 @@ mod tests {
                     col_widths: Some(HashMap::from([(0, 210), (2, 160)])),
                     row_heights: None,
                     merges: None,
+                    validations: None,
                     charts: None,
                     structure_edited: false, unreadable: false,
                     hidden: Default::default(),
@@ -3364,6 +3577,7 @@ mod tests {
                     col_widths: Some(HashMap::from([(0, 140), (1, 250)])),
                     row_heights: None,
                     merges: None,
+                    validations: None,
                     charts: None,
                     structure_edited: false, unreadable: false,
                     hidden: Default::default(),
@@ -3412,6 +3626,7 @@ mod tests {
                 col_widths: None,
                 row_heights: None,
                 merges: None,
+                validations: None,
                 charts: None,
                 structure_edited: false, unreadable: false,
                 hidden: Default::default(),
@@ -3465,6 +3680,7 @@ mod tests {
                 col_widths: None,
                 row_heights: None,
                 merges: Some(merges),
+                validations: None,
                 charts: None,
                 structure_edited: false, unreadable: false,
                 hidden: Default::default(),
@@ -3538,6 +3754,7 @@ mod tests {
                 col_widths: None,
                 row_heights: None,
                 merges: None,
+                validations: None,
                 charts: None,
                 structure_edited: false, unreadable: false,
                 hidden: Default::default(),
@@ -3593,6 +3810,7 @@ mod tests {
                 col_widths: None,
                 row_heights: None,
                 merges: None,
+                validations: None,
                 charts: None,
                 structure_edited: false, unreadable: false,
                 hidden: Default::default(),
@@ -3904,6 +4122,105 @@ mod tests {
         }
         assert!(cell_xml("A2").contains("<v>2603</v>") && !cell_xml("A2").contains("t="));
         assert!(cell_xml("A6").contains("t=\"b\""));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn roundtrip_xlsx_preserves_list_and_range_validations() {
+        let dir = env::temp_dir().join(format!("patrufoi_xlsx_dv_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let json_path = dir.join("model.json");
+        let out_path = dir.join("out.xlsx");
+
+        let workbook = SheetWorkbook {
+            title: "Validari.xlsx".to_string(),
+            sheets: vec![SheetTabData {
+                id: "sheet-1".to_string(),
+                name: "Date".to_string(),
+                cells: HashMap::from([
+                    (
+                        "0,5".to_string(),
+                        SheetCellData {
+                            raw: "Roșu".to_string(),
+                            value: None,
+                            style: None,
+                            is_text: false,
+                            save_raw: None,
+                            value_changed: false,
+                        },
+                    ),
+                    (
+                        "1,5".to_string(),
+                        SheetCellData {
+                            raw: "Verde".to_string(),
+                            value: None,
+                            style: None,
+                            is_text: false,
+                            save_raw: None,
+                            value_changed: false,
+                        },
+                    ),
+                ]),
+                col_widths: None,
+                row_heights: None,
+                merges: None,
+                validations: Some(vec![
+                    SheetDataValidation {
+                        ranges: vec![SheetMergeRange {
+                            start_row: 1,
+                            start_col: 0,
+                            end_row: 4,
+                            end_col: 0,
+                        }],
+                        source: SheetDataValidationSource::List {
+                            items: vec!["Da".to_string(), "Nu".to_string(), "În curs".to_string()],
+                        },
+                        strict: None,
+                        allow_blank: None,
+                    },
+                    SheetDataValidation {
+                        ranges: vec![SheetMergeRange {
+                            start_row: 1,
+                            start_col: 1,
+                            end_row: 4,
+                            end_col: 1,
+                        }],
+                        source: SheetDataValidationSource::Range {
+                            range_ref: "$F$1:$F$2".to_string(),
+                        },
+                        strict: Some(false),
+                        allow_blank: None,
+                    },
+                ]),
+                charts: None,
+                structure_edited: false,
+                unreadable: false,
+                hidden: Default::default(),
+            }],
+            unsupported_chart_count: None,
+        };
+        fs::write(&json_path, serde_json::to_string(&workbook).unwrap()).unwrap();
+        xlsx_write(json_path.to_str().unwrap(), out_path.to_str().unwrap()).unwrap();
+
+        let read = xlsx_read(out_path.to_str().unwrap()).unwrap();
+        let dvs = read.sheets[0].validations.as_ref().expect("validations");
+        assert_eq!(dvs.len(), 2);
+        assert_eq!(
+            dvs[0].source,
+            SheetDataValidationSource::List {
+                items: vec!["Da".to_string(), "Nu".to_string(), "În curs".to_string()],
+            }
+        );
+        assert_eq!(dvs[0].strict, None);
+        assert_eq!(
+            dvs[1].source,
+            SheetDataValidationSource::Range {
+                range_ref: "$F$1:$F$2".to_string(),
+            }
+        );
+        assert_eq!(dvs[1].strict, Some(false));
 
         let _ = fs::remove_dir_all(&dir);
     }

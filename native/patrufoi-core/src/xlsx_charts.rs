@@ -361,6 +361,7 @@ mod tests {
                 cells,
                 col_widths: None,
                 merges: None,
+                validations: None,
                 charts: Some(charts),
                 structure_edited: false, unreadable: false,
                 hidden: Default::default(),

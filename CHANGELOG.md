@@ -1,5 +1,21 @@
 # Istoric modificări (Changelog)
 
+## [1.0.5] — 2027-01-02
+
+- Tabel: un singur caracter scris într-o celulă ascunsă, urmat de Enter, nu se mai pierde.
+
+## [1.0.4] — 2027-01-02
+
+Corecturi pentru probleme găsite în folosirea de zi cu zi a aplicației, nu de testele automate. Fiecare are acum și un test.
+
+- Tabel: textul scris sau lipit într-o celulă se păstrează când dai clic în altă celulă, pe un antet sau pe altă foaie.
+- Tabel: la fel și pentru textul scris sau lipit în bara de formule.
+
+## [1.0.3] — 2027-01-01
+
+- Tabel: liste derulante în celule, cu opțiuni scrise de tine sau luate dintr-un interval. Poți bloca valorile care nu sunt în listă.
+- Listele derulante se păstrează la salvarea în `.xlsx`.
+
 ## [1.0.2] — 2026-12-24
 
 - Scriitor deschide și salvează fișiere text (`.txt`, până la 2 MB), fără formatare. Codarea și sfârșiturile de rând rămân cele din fișier; un text vechi Windows-1250 trece la UTF-8 doar dacă scrii o literă care nu există acolo, de exemplu „ș” cu virgulă.
